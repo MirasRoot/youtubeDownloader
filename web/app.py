@@ -10,7 +10,7 @@ import json
 import threading
 import uuid
 import time
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, quote  # quote eklendi
 from collections import defaultdict
 
 app = Flask(__name__)
@@ -389,17 +389,38 @@ def download_status_endpoint(download_id):
 
 @app.route('/api/download/file/<download_id>')
 def download_file(download_id):
-    """İndirilen dosyayı stream eder ve tarayıcıya gönderir"""
+    """İndirilen dosyayı stream eder ve orijinal ismiyle tarayıcıya gönderir"""
     with download_lock:
         status = download_status.get(download_id)
         if not status or status.get('status') != 'completed':
             return jsonify({'error': 'İndirme tamamlanmadı'}), 404
         
         filepath = status.get('filepath')
-        filename = status.get('filename')
+        disk_filename = status.get('filename')
+        video_title = status.get('title', 'video')
     
     if not filepath or not os.path.exists(filepath):
         return jsonify({'error': 'Dosya bulunamadı'}), 404
+    
+    # 1. Dosya uzantısını al
+    file_ext = os.path.splitext(disk_filename)[1]
+    
+    # 2. Yasaklı dosya sistemi karakterlerini temizle (sadece dosya oluştururken güvenli olsun diye)
+    safe_title = re.sub(r'[\\/*?:"<>|]', "", video_title)
+    if len(safe_title) > 200:
+        safe_title = safe_title[:200]
+    if not safe_title.strip():
+        safe_title = "video_download"
+
+    # 3. Son dosya adı
+    final_filename = f"{safe_title}{file_ext}"
+
+    # 4. HTTP Başlığı için ismin güvenli hale getirilmesi (URL Encoding)
+    # Bu kısım 'UnicodeEncodeError: latin-1' hatasını çözer.
+    try:
+        encoded_filename = quote(final_filename)
+    except Exception:
+        encoded_filename = "download" + file_ext
     
     def generate():
         file_handle = None
@@ -414,10 +435,10 @@ def download_file(download_id):
             if file_handle:
                 file_handle.close()
             
-            # Dosyayı stream tamamlandıktan sonra sil (kısa bir gecikme ile)
+            # Dosyayı stream tamamlandıktan sonra sil
             def delete_file_after_delay():
                 import time
-                time.sleep(2)  # İndirme tamamlanması için bekle
+                time.sleep(2)
                 try:
                     if os.path.exists(filepath):
                         os.remove(filepath)
@@ -427,14 +448,16 @@ def download_file(download_id):
                 except Exception as e:
                     print(f"Error deleting file: {e}")
             
-            # Arka planda sil
             threading.Thread(target=delete_file_after_delay, daemon=True).start()
     
+    # Header formatı RFC 6266 standartlarına göre düzenlendi
+    # filename*=UTF-8''... yapısı tüm modern tarayıcılar (Chrome, Edge, Firefox) tarafından desteklenir
+    # ve Türkçe karakterleri doğru gösterir.
     response = Response(
         stream_with_context(generate()),
         mimetype='application/octet-stream',
         headers={
-            'Content-Disposition': f'attachment; filename="{filename}"',
+            'Content-Disposition': f"attachment; filename*=UTF-8''{encoded_filename}",
             'Content-Type': 'application/octet-stream',
             'Content-Length': str(os.path.getsize(filepath))
         }
