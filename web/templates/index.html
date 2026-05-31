@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>YouTube İndirici</title>
+    <title data-i18n="app_title">YouTube İndirici</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
     <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
     <style>
@@ -133,6 +133,40 @@
         }
 
         .tab-content.active {
+            display: block;
+        }
+
+        .mode-toggle {
+            display: inline-flex;
+            padding: 4px;
+            border-radius: 999px;
+            background: var(--video-info-bg);
+            margin-bottom: 20px;
+        }
+
+        .mode-button {
+            border: none;
+            background: transparent;
+            padding: 8px 16px;
+            border-radius: 999px;
+            cursor: pointer;
+            font-size: 14px;
+            color: var(--text-secondary);
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .mode-button.active {
+            background: var(--bg-card);
+            color: var(--text-primary);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .mode-section {
+            display: none;
+        }
+
+        .mode-section.active {
             display: block;
         }
 
@@ -488,6 +522,79 @@
             gap: 10px;
         }
 
+        .playlist-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-top: 10px;
+            margin-bottom: 15px;
+        }
+
+        .playlist-header-info {
+            flex: 1;
+        }
+
+        .playlist-title {
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+
+        .playlist-meta {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .playlist-items {
+            margin-top: 10px;
+        }
+
+        .playlist-item {
+            background: var(--video-info-bg);
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .playlist-item-main {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .playlist-item-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .playlist-item-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        .playlist-item-meta {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .playlist-select-all {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
         .btn-small {
             padding: 6px 12px;
             font-size: 12px;
@@ -521,135 +628,447 @@
                 grid-template-columns: 1fr;
             }
         }
+        .lang-selector {
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 8px;
+            padding: 5px 10px;
+            cursor: pointer;
+            font-size: 14px;
+            color: var(--text-white);
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .lang-selector:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        @media (max-width: 768px) {
+            .lang-selector {
+                top: -50px;
+                left: 50%;
+                transform: translateX(-50%);
+            }
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
+            <button class="lang-selector" onclick="toggleLanguage()" title="Language / Dil">
+                <span id="lang-icon">🌐</span> <span id="current-lang">TR</span>
+            </button>
             <button class="theme-toggle" onclick="toggleTheme()" title="Tema Değiştir">
                 <span id="theme-icon">🌙</span>
             </button>
-            <h1>🎬 YouTube İndirici</h1>
-            <p>Video ve ses dosyalarınızı kolayca indirin</p>
+            <h1 data-i18n="app_title">🎬 YouTube İndirici</h1>
+            <p data-i18n="app_subtitle">Video ve ses dosyalarınızı kolayca indirin</p>
         </div>
 
         <div class="tabs">
-            <button class="tab-button active" onclick="switchTab('link')">🔗 Link ile İndir</button>
-            <button class="tab-button" onclick="switchTab('search')">🔍 Arama Yap</button>
+            <button class="tab-button active" data-tab="download" onclick="switchTab(event, 'download')" data-i18n="tab_download">📥 İndir</button>
+            <button class="tab-button" data-tab="downloads" onclick="switchTab(event, 'downloads')" data-i18n="tab_downloads">⬇️ İndirilenler</button>
         </div>
 
-        <!-- Link ile İndirme Sekmesi -->
-        <div id="link-tab" class="tab-content active">
+        <!-- Ana İndirme Alanı -->
+        <div id="download-tab" class="tab-content active">
             <div class="card">
-                <div class="input-group">
-                    <label for="video-url">YouTube Video URL'si</label>
-                    <input type="text" id="video-url" placeholder="https://www.youtube.com/watch?v=..." />
+                <div class="mode-toggle">
+                    <button class="mode-button active" data-mode="single" onclick="switchMode('single')" data-i18n="mode_single">🎬 Tek Video</button>
+                    <button class="mode-button" data-mode="playlist" onclick="switchMode('playlist')" data-i18n="mode_playlist">📂 Playlist</button>
+                    <button class="mode-button" data-mode="search" onclick="switchMode('search')" data-i18n="mode_search">🔍 Arama</button>
                 </div>
 
-                <div class="button-group">
-                    <button class="btn btn-primary" onclick="getVideoInfo()">Video Bilgilerini Getir</button>
-                </div>
-
-                <!-- İndirme Seçenekleri Container -->
-                <div id="download-options-container" class="download-options-container">
-                    <div class="download-type-toggle">
-                        <button class="download-type-btn active" id="video-type-btn" onclick="switchDownloadType('video')">
-                            📹 Video
-                        </button>
-                        <button class="download-type-btn" id="audio-type-btn" onclick="switchDownloadType('audio')">
-                            🎵 Ses
-                        </button>
+                <!-- Tek Video Modu -->
+                <div id="mode-single" class="mode-section active">
+                    <div class="input-group">
+                        <label for="video-url" data-i18n="label_video_url">YouTube Video URL'si</label>
+                        <input type="text" id="video-url" data-i18n-placeholder="placeholder_url" placeholder="https://www.youtube.com/watch?v=..." />
                     </div>
 
-                    <!-- Video İndirme Seçenekleri -->
-                    <div id="video-options" class="download-options-panel">
-                        <h3 style="margin-bottom: 15px; color: var(--text-primary);">📹 Video İndirme Ayarları</h3>
-                        <div class="format-options">
-                            <div class="input-group">
-                                <label for="video-format">Format</label>
-                                <select id="video-format">
-                                    <option value="mp4">MP4</option>
-                                    <option value="mkv">MKV</option>
-                                </select>
+                    <div class="button-group">
+                        <button class="btn btn-primary" onclick="getVideoInfo()" data-i18n="btn_get_info">Video Bilgilerini Getir</button>
+                    </div>
+
+                    <!-- İndirme Seçenekleri Container -->
+                    <div id="download-options-container" class="download-options-container">
+                        <div class="download-type-toggle">
+                            <button class="download-type-btn active" id="video-type-btn" onclick="switchDownloadType('video')">
+                                📹 Video
+                            </button>
+                            <button class="download-type-btn" id="audio-type-btn" onclick="switchDownloadType('audio')">
+                                🎵 Ses
+                            </button>
+                        </div>
+
+                        <!-- Video İndirme Seçenekleri -->
+                        <div id="video-options" class="download-options-panel">
+                            <h3 style="margin-bottom: 15px; color: var(--text-primary);" data-i18n="title_video_settings">📹 Video İndirme Ayarları</h3>
+                            <div class="format-options">
+                                <div class="input-group">
+                                    <label for="video-format" data-i18n="label_format">Format</label>
+                                    <select id="video-format">
+                                        <option value="mp4">MP4</option>
+                                        <option value="mkv">MKV</option>
+                                    </select>
+                                </div>
+                                <div class="input-group">
+                                    <label for="video-quality" data-i18n="label_quality">Kalite</label>
+                                    <select id="video-quality">
+                                        <!-- JavaScript ile dinamik olarak doldurulacak -->
+                                    </select>
+                                </div>
                             </div>
-                            <div class="input-group">
-                                <label for="video-quality">Kalite</label>
-                                <select id="video-quality">
-                                    <!-- JavaScript ile dinamik olarak doldurulacak -->
-                                </select>
+                            <button class="btn btn-secondary" id="btn-download-video" onclick="downloadVideo('video')" style="width: 100%; margin-top: 10px;" data-i18n="btn_download_video">
+                                📹 Video İndir
+                            </button>
+                        </div>
+
+                        <!-- Ses İndirme Seçenekleri -->
+                        <div id="audio-options" class="download-options-panel" style="display: none;">
+                            <h3 style="margin-bottom: 15px; color: var(--text-primary);" data-i18n="title_audio_settings">🎵 Ses İndirme Ayarları</h3>
+                            <div class="format-options">
+                                <div class="input-group">
+                                    <label for="audio-format" data-i18n="label_format">Format</label>
+                                    <select id="audio-format">
+                                        <option value="wav" selected>WAV</option>
+                                        <option value="mp3">MP3</option>
+                                    </select>
+                                </div>
+                                <div class="input-group">
+                                    <label for="audio-quality" data-i18n="label_audio_quality">Kalite (kbps)</label>
+                                    <select id="audio-quality">
+                                        <option value="320" data-i18n="opt_best">320 kbps (En İyi)</option>
+                                        <option value="256">256 kbps</option>
+                                        <option value="192">192 kbps</option>
+                                        <option value="128">128 kbps</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button class="btn btn-secondary" id="btn-download-audio" onclick="downloadVideo('audio')" style="width: 100%; margin-top: 10px;" data-i18n="btn_download_audio">
+                                🎵 Ses İndir
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="loading" id="link-loading">Yükleniyor...</div>
+                    <div class="error" id="link-error"></div>
+                    <div class="success" id="link-success"></div>
+
+                    <div class="video-info" id="video-info">
+                        <img id="video-thumbnail" src="" alt="Thumbnail" />
+                        <h3 id="video-title"></h3>
+                        <p id="video-uploader"></p>
+                        <p id="video-duration"></p>
+                    </div>
+                </div>
+
+                <!-- Playlist Modu -->
+                <div id="mode-playlist" class="mode-section">
+                    <div class="input-group">
+                        <label for="playlist-url">YouTube Playlist URL'si</label>
+                        <input type="text" id="playlist-url" placeholder="https://www.youtube.com/playlist?list=..." />
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn btn-primary" onclick="loadPlaylistFromInput()" data-i18n="btn_get_playlist">📂 Playlist Bilgilerini Getir</button>
+                    </div>
+
+                    <div class="download-options-container active" id="playlist-defaults">
+                        <h3 style="margin-bottom: 10px; color: var(--text-primary);" data-i18n="title_playlist_settings">🎛 Playlist Varsayılan İndirme Ayarları</h3>
+
+                        <div class="download-type-toggle">
+                            <button class="download-type-btn active" id="playlist-video-type-btn" onclick="switchPlaylistDownloadType('video')">
+                                📹 Video
+                            </button>
+                            <button class="download-type-btn" id="playlist-audio-type-btn" onclick="switchPlaylistDownloadType('audio')">
+                                🎵 Ses
+                            </button>
+                        </div>
+
+                        <div id="playlist-video-options" class="download-options-panel" style="margin-top: 10px;">
+                            <div class="format-options">
+                                <div class="input-group">
+                                    <label for="playlist-video-format">Format</label>
+                                    <select id="playlist-video-format">
+                                        <option value="mp4">MP4</option>
+                                        <option value="mkv">MKV</option>
+                                    </select>
+                                </div>
+                                <div class="input-group">
+                                    <label for="playlist-video-quality">Kalite</label>
+                                    <select id="playlist-video-quality">
+                                        <option value="best">En İyi (Otomatik)</option>
+                                        <option value="2160p">2160p (4K)</option>
+                                        <option value="1440p">1440p (2K)</option>
+                                        <option value="1080p">1080p (Full HD)</option>
+                                        <option value="720p">720p (HD)</option>
+                                        <option value="480p">480p</option>
+                                        <option value="360p">360p</option>
+                                        <option value="240p">240p</option>
+                                        <option value="144p">144p</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
-                        <button class="btn btn-secondary" onclick="downloadVideo('video')" style="width: 100%; margin-top: 10px;">
-                            📹 Video İndir
-                        </button>
-                    </div>
 
-                    <!-- Ses İndirme Seçenekleri -->
-                    <div id="audio-options" class="download-options-panel" style="display: none;">
-                        <h3 style="margin-bottom: 15px; color: var(--text-primary);">🎵 Ses İndirme Ayarları</h3>
-                        <div class="format-options">
-                            <div class="input-group">
-                                <label for="audio-format">Format</label>
-                                <select id="audio-format">
-                                    <option value="wav" selected>WAV</option>
-                                    <option value="mp3">MP3</option>
-                                </select>
-                            </div>
-                            <div class="input-group">
-                                <label for="audio-quality">Kalite (kbps)</label>
-                                <select id="audio-quality">
-                                    <option value="320">320 kbps (En İyi)</option>
-                                    <option value="256">256 kbps</option>
-                                    <option value="192">192 kbps</option>
-                                    <option value="128">128 kbps</option>
-                                </select>
+                        <div id="playlist-audio-options" class="download-options-panel" style="margin-top: 10px; display: none;">
+                            <div class="format-options">
+                                <div class="input-group">
+                                    <label for="playlist-audio-format">Format</label>
+                                    <select id="playlist-audio-format">
+                                        <option value="wav" selected>WAV</option>
+                                        <option value="mp3">MP3</option>
+                                    </select>
+                                </div>
+                                <div class="input-group">
+                                    <label for="playlist-audio-quality">Kalite (kbps)</label>
+                                    <select id="playlist-audio-quality">
+                                        <option value="320">320 kbps (En İyi)</option>
+                                        <option value="256">256 kbps</option>
+                                        <option value="192">192 kbps</option>
+                                        <option value="128">128 kbps</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
-                        <button class="btn btn-secondary" onclick="downloadVideo('audio')" style="width: 100%; margin-top: 10px;">
-                            🎵 Ses İndir
-                        </button>
+                    </div>
+
+                    <div class="loading" id="playlist-loading">Playlist yükleniyor...</div>
+                    <div class="error" id="playlist-error"></div>
+
+                    <div id="playlist-details" style="display: none; margin-top: 15px;">
+                        <div class="playlist-header">
+                            <img id="playlist-thumbnail" src="" alt="Playlist thumbnail" style="width: 80px; height: 80px; border-radius: 10px; object-fit: cover; display: none;" />
+                            <div class="playlist-header-info">
+                                <div class="playlist-title" id="playlist-title"></div>
+                                <div class="playlist-meta" id="playlist-meta"></div>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="playlist-search" data-i18n="placeholder_filter">Playlist içinde ara</label>
+                            <input
+                                type="text"
+                                id="playlist-search"
+                                data-i18n-placeholder="placeholder_filter"
+                                placeholder="Video başlığına göre filtrele..."
+                                oninput="filterPlaylistItems(this.value)"
+                            />
+                        </div>
+
+                        <div class="playlist-select-all">
+                            <input type="checkbox" id="playlist-select-all" onchange="togglePlaylistSelectAll(this.checked)" />
+                            <label for="playlist-select-all" data-i18n="text_select_all">Tüm videoları seç / kaldır</label>
+                        </div>
+
+                        <div class="playlist-items" id="playlist-items"></div>
+                    </div>
+
+                    <div class="button-group" id="playlist-actions" style="display: none; margin-top: 15px;">
+                        <button class="btn btn-secondary" id="btn-download-playlist" onclick="downloadSelectedFromPlaylist()" data-i18n="btn_download_selected">Seçili Videoları İndir</button>
+                        <button class="btn" style="background: transparent; color: var(--text-secondary);" onclick="togglePlaylistSelectAll(true)" data-i18n="btn_select_all">Tümünü Seç</button>
+                        <button class="btn" style="background: transparent; color: var(--text-secondary);" onclick="togglePlaylistSelectAll(false)" data-i18n="btn_clear_selection">Seçimi Temizle</button>
                     </div>
                 </div>
 
-                <div class="loading" id="link-loading">Yükleniyor...</div>
-                <div class="error" id="link-error"></div>
-                <div class="success" id="link-success"></div>
+                <!-- Arama Modu -->
+                <div id="mode-search" class="mode-section">
+                    <div class="input-group">
+                        <label for="search-query" data-i18n="label_search_query">Arama Terimi</label>
+                        <input type="text" id="search-query" data-i18n-placeholder="placeholder_search" placeholder="Aramak istediğiniz video..." onkeypress="if(event.key==='Enter') searchVideos()" />
+                    </div>
 
-                <!-- İndirme Kuyruğu -->
-                <div id="download-queue" style="margin-top: 20px;"></div>
+                    <div class="button-group">
+                        <button class="btn btn-primary" onclick="searchVideos()" data-i18n="btn_search">🔍 Ara</button>
+                    </div>
 
-                <div class="video-info" id="video-info">
-                    <img id="video-thumbnail" src="" alt="Thumbnail" />
-                    <h3 id="video-title"></h3>
-                    <p id="video-uploader"></p>
-                    <p id="video-duration"></p>
+                    <div class="loading" id="search-loading">Aranıyor...</div>
+                    <div class="error" id="search-error"></div>
+
+                    <div class="search-results" id="search-results"></div>
                 </div>
             </div>
         </div>
 
-        <!-- Arama Sekmesi -->
-        <div id="search-tab" class="tab-content">
+        <!-- İndirilenler Sekmesi -->
+        <div id="downloads-tab" class="tab-content">
             <div class="card">
-                <div class="input-group">
-                    <label for="search-query">Arama Terimi</label>
-                    <input type="text" id="search-query" placeholder="Aramak istediğiniz video..." onkeypress="if(event.key==='Enter') searchVideos()" />
-                </div>
-
-                <div class="button-group">
-                    <button class="btn btn-primary" onclick="searchVideos()">🔍 Ara</button>
-                </div>
-
-                <div class="loading" id="search-loading">Aranıyor...</div>
-                <div class="error" id="search-error"></div>
-
-                <div class="search-results" id="search-results"></div>
+                <h3 style="margin-bottom: 10px; color: var(--text-primary);" data-i18n="title_queue">⬇️ İndirme Kuyruğu</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 15px;" data-i18n="text_queue_info">
+                    Devam eden ve yeni başlayan indirmeleri buradan takip edebilirsiniz.
+                </p>
+                <div id="download-queue"></div>
             </div>
         </div>
     </div>
 
     <script>
         let currentVideoUrl = '';
+        let currentPlaylistInfo = null;
+        let currentMode = 'single';
+        let playlistCurrentType = 'video';
         let activeDownloads = new Map(); // download_id -> {title, format, etc}
+        let currentLang = 'tr';
+
+        const translations = {
+            tr: {
+                app_title: "🎬 YouTube İndirici",
+                app_subtitle: "Video ve ses dosyalarınızı kolayca indirin",
+                tab_download: "📥 İndir",
+                tab_downloads: "⬇️ İndirilenler",
+                mode_single: "🎬 Tek Video",
+                mode_playlist: "📂 Playlist",
+                mode_search: "🔍 Arama",
+                label_video_url: "YouTube Video URL'si",
+                label_playlist_url: "YouTube Playlist URL'si",
+                label_search_query: "Arama Terimi",
+                label_format: "Format",
+                label_quality: "Kalite",
+                label_audio_quality: "Kalite (kbps)",
+                placeholder_url: "https://www.youtube.com/watch?v=...",
+                placeholder_playlist_url: "https://www.youtube.com/playlist?list=...",
+                placeholder_search: "Aramak istediğiniz video...",
+                placeholder_filter: "Video başlığına göre filtrele...",
+                btn_get_info: "Video Bilgilerini Getir",
+                btn_get_playlist: "📂 Playlist Bilgilerini Getir",
+                btn_search: "🔍 Ara",
+                btn_download_video: "📹 Video İndir",
+                btn_download_audio: "🎵 Ses İndir",
+                btn_download_selected: "Seçili Videoları İndir",
+                btn_select_all: "Tümünü Seç",
+                btn_clear_selection: "Seçimi Temizle",
+                title_video_settings: "📹 Video İndirme Ayarları",
+                title_audio_settings: "🎵 Ses İndirme Ayarları",
+                title_playlist_settings: "🎛 Playlist Varsayılan İndirme Ayarları",
+                title_queue: "⬇️ İndirme Kuyruğu",
+                text_queue_info: "Devam eden ve yeni başlayan indirmeleri buradan takip edebilirsiniz.",
+                text_select_all: "Tüm videoları seç / kaldır",
+                text_uploader: "Kanal: ",
+                text_duration: "Süre: ",
+                text_video: "Video",
+                text_audio: "Ses",
+                loading_info: "Yükleniyor...",
+                loading_playlist: "Playlist yükleniyor...",
+                loading_search: "Aranıyor...",
+                status_queued: "Kuyruğa eklendi",
+                status_downloading: "İndiriliyor...",
+                status_processing: "İşleniyor...",
+                status_completed: "Tamamlandı!",
+                status_paused: "Duraklatıldı",
+                status_starting: "Başlatılıyor...",
+                status_not_found: "İndirme bulunamadı",
+                error_url: "Lütfen bir YouTube URL'si girin",
+                error_playlist_url: "Lütfen bir playlist URL'si girin",
+                error_search_query: "Lütfen bir arama terimi girin",
+                error_selection: "Lütfen en az bir video seçin",
+                opt_best: "En İyi (Otomatik)",
+                btn_pause: "⏸ Duraklat",
+                btn_resume: "▶️ Devam Et",
+                remains: " kaldı"
+            },
+            en: {
+                app_title: "🎬 YouTube Downloader",
+                app_subtitle: "Download your video and audio files easily",
+                tab_download: "📥 Download",
+                tab_downloads: "⬇️ Downloads",
+                mode_single: "🎬 Single Video",
+                mode_playlist: "📂 Playlist",
+                mode_search: "🔍 Search",
+                label_video_url: "YouTube Video URL",
+                label_playlist_url: "YouTube Playlist URL",
+                label_search_query: "Search Query",
+                label_format: "Format",
+                label_quality: "Quality",
+                label_audio_quality: "Quality (kbps)",
+                placeholder_url: "https://www.youtube.com/watch?v=...",
+                placeholder_playlist_url: "https://www.youtube.com/playlist?list=...",
+                placeholder_search: "Video you want to search...",
+                placeholder_filter: "Filter by video title...",
+                btn_get_info: "Get Video Info",
+                btn_get_playlist: "📂 Get Playlist Info",
+                btn_search: "🔍 Search",
+                btn_download_video: "📹 Download Video",
+                btn_download_audio: "🎵 Download Audio",
+                btn_download_selected: "Download Selected Videos",
+                btn_select_all: "Select All",
+                btn_clear_selection: "Clear Selection",
+                title_video_settings: "📹 Video Download Settings",
+                title_audio_settings: "🎵 Audio Download Settings",
+                title_playlist_settings: "🎛 Playlist Default Settings",
+                title_queue: "⬇️ Download Queue",
+                text_queue_info: "Track ongoing and new downloads here.",
+                text_select_all: "Select / Unselect all videos",
+                text_uploader: "Channel: ",
+                text_duration: "Duration: ",
+                text_video: "Video",
+                text_audio: "Audio",
+                loading_info: "Loading...",
+                loading_playlist: "Loading playlist...",
+                loading_search: "Searching...",
+                status_queued: "Queued",
+                status_downloading: "Downloading...",
+                status_processing: "Processing...",
+                status_completed: "Completed!",
+                status_paused: "Paused",
+                status_starting: "Starting...",
+                status_not_found: "Download not found",
+                error_url: "Please enter a YouTube URL",
+                error_playlist_url: "Please enter a playlist URL",
+                error_search_query: "Please enter a search query",
+                error_selection: "Please select at least one video",
+                opt_best: "Best (Automatic)",
+                btn_pause: "⏸ Pause",
+                btn_resume: "▶️ Resume",
+                remains: " remaining"
+            }
+        };
+
+        function updateLanguage() {
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[currentLang][key]) {
+                    if (el.tagName === 'TITLE') {
+                        document.title = translations[currentLang][key];
+                    } else {
+                        el.innerHTML = translations[currentLang][key];
+                    }
+                }
+            });
+
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                if (translations[currentLang][key]) {
+                    el.placeholder = translations[currentLang][key];
+                }
+            });
+
+            document.getElementById('current-lang').textContent = currentLang.toUpperCase();
+        }
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'tr' ? 'en' : 'tr';
+            localStorage.setItem('lang', currentLang);
+            updateLanguage();
+            if (currentPlaylistInfo) renderPlaylistInfo();
+        }
+
+        function initLanguage() {
+            const savedLang = localStorage.getItem('lang');
+            if (savedLang) {
+                currentLang = savedLang;
+            } else {
+                const browserLang = navigator.language.split('-')[0];
+                currentLang = translations[browserLang] ? browserLang : 'tr';
+            }
+            updateLanguage();
+        }
 
         // Tema yönetimi
         function initTheme() {
@@ -671,8 +1090,9 @@
             icon.textContent = theme === 'dark' ? '☀️' : '🌙';
         }
 
-        // Sayfa yüklendiğinde temayı yükle
+        // Sayfa yüklendiğinde temayı ve dili yükle
         initTheme();
+        initLanguage();
 
         // İndirme tipi değiştirme
         function switchDownloadType(type) {
@@ -734,8 +1154,8 @@
             });
         }
 
-        function switchTab(tab) {
-            // Tüm sekmeleri gizle
+        function switchTab(evt, tab) {
+            // Tüm ana sekmeleri gizle
             document.querySelectorAll('.tab-content').forEach(content => {
                 content.classList.remove('active');
             });
@@ -743,15 +1163,60 @@
                 btn.classList.remove('active');
             });
 
-            // Seçilen sekmeyi göster
-            document.getElementById(tab + '-tab').classList.add('active');
-            event.target.classList.add('active');
+            // Seçilen ana sekmeyi göster
+            const targetTab = document.getElementById(tab + '-tab');
+            if (targetTab) {
+                targetTab.classList.add('active');
+            }
+
+            if (evt && evt.currentTarget) {
+                evt.currentTarget.classList.add('active');
+            } else {
+                const btn = document.querySelector(`.tab-button[data-tab="${tab}"]`);
+                if (btn) {
+                    btn.classList.add('active');
+                }
+            }
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+
+            document.querySelectorAll('.mode-section').forEach(section => {
+                section.classList.remove('active');
+            });
+            const target = document.getElementById('mode-' + mode);
+            if (target) {
+                target.classList.add('active');
+            }
+
+            document.querySelectorAll('.mode-button').forEach(btn => {
+                if (btn.dataset.mode === mode) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+        }
+
+        function isPlaylistUrl(url) {
+            if (!url) return false;
+            return /[?&]list=/.test(url) || /\/playlist/.test(url);
         }
 
         async function getVideoInfo() {
             const url = document.getElementById('video-url').value.trim();
             if (!url) {
                 showError('link-error', 'Lütfen bir YouTube URL\'si girin');
+                return;
+            }
+
+            // Playlist linki ise playlist sekmesine yönlendir
+            if (isPlaylistUrl(url)) {
+                document.getElementById('playlist-url').value = url;
+                switchTab(null, 'download');
+                switchMode('playlist');
+                loadPlaylist(url);
                 return;
             }
 
@@ -765,7 +1230,10 @@
                     headers: {
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({ url: url })
+                    body: JSON.stringify({ 
+                        url: url,
+                        lang: currentLang
+                    })
                 });
 
                 const data = await response.json();
@@ -776,8 +1244,8 @@
                     currentVideoUrl = url;
                     document.getElementById('video-thumbnail').src = data.thumbnail;
                     document.getElementById('video-title').textContent = data.title;
-                    document.getElementById('video-uploader').textContent = 'Kanal: ' + data.uploader;
-                    document.getElementById('video-duration').textContent = 'Süre: ' + formatDuration(data.duration);
+                    document.getElementById('video-uploader').textContent = translations[currentLang].text_uploader + data.uploader;
+                    document.getElementById('video-duration').textContent = translations[currentLang].text_duration + formatDuration(data.duration);
                     document.getElementById('video-info').classList.add('active');
                     
                     // Maksimum kaliteyi kullanarak video kalite seçeneklerini doldur
@@ -796,25 +1264,21 @@
             }
         }
 
-        async function downloadVideo(format) {
-            const url = document.getElementById('video-url').value.trim() || currentVideoUrl;
+        async function startDownload(url, format, fileFormat, quality, title, errorElementId, sourceBtnId) {
             if (!url) {
-                showError('link-error', 'Lütfen bir YouTube URL\'si girin');
+                showError(errorElementId, 'Lütfen geçerli bir YouTube URL\'si girin');
                 return;
             }
 
-            // Format ve kalite seçeneklerini al
-            let fileFormat, quality;
-            if (format === 'audio') {
-                fileFormat = document.getElementById('audio-format').value;
-                quality = document.getElementById('audio-quality').value;
-            } else {
-                fileFormat = document.getElementById('video-format').value;
-                quality = document.getElementById('video-quality').value;
+            const btn = sourceBtnId ? document.getElementById(sourceBtnId) : null;
+            const originalBtnText = btn ? btn.textContent : '';
+            
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = translations[currentLang].status_starting;
             }
 
-            hideError('link-error');
-            hideSuccess('link-success');
+            hideError(errorElementId);
 
             try {
                 const response = await fetch('/api/download', {
@@ -822,8 +1286,8 @@
                     headers: {
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({ 
-                        url: url, 
+                    body: JSON.stringify({
+                        url: url,
                         format: format,
                         file_format: fileFormat,
                         quality: quality
@@ -839,26 +1303,55 @@
                     } else {
                         formatText = `Video (${fileFormat.toUpperCase()}, ${quality === 'best' ? 'En İyi' : quality})`;
                     }
-                    
-                    // İndirmeyi kuyruğa ekle
-                    const videoTitle = document.getElementById('video-title').textContent || 'Bilinmeyen';
-                    addDownloadToQueue(data.download_id, videoTitle, formatText, format);
-                    
-                    // Progress takibini başlat
+
+                    addDownloadToQueue(data.download_id, title || 'Bilinmeyen', formatText, format);
                     trackDownloadProgress(data.download_id);
                 } else {
-                    showError('link-error', data.error || 'İndirme başarısız');
+                    showError(errorElementId, data.error || 'İndirme başarısız');
                 }
             } catch (error) {
-                showError('link-error', 'Bir hata oluştu: ' + error.message);
+                showError(errorElementId, 'Bir hata oluştu: ' + error.message);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = originalBtnText;
+                }
             }
+        }
+
+        async function downloadVideo(format) {
+            const url = document.getElementById('video-url').value.trim() || currentVideoUrl;
+            if (!url) {
+                showError('link-error', 'Lütfen bir YouTube URL\'si girin');
+                return;
+            }
+
+            // Format ve kalite seçeneklerini al
+            let fileFormat, quality;
+            let btnId = '';
+            if (format === 'audio') {
+                fileFormat = document.getElementById('audio-format').value;
+                quality = document.getElementById('audio-quality').value;
+                btnId = 'btn-download-audio';
+            } else {
+                fileFormat = document.getElementById('video-format').value;
+                quality = document.getElementById('video-quality').value;
+                btnId = 'btn-download-video';
+            }
+
+            hideError('link-error');
+            hideSuccess('link-success');
+
+            const videoTitle = document.getElementById('video-title').textContent || 'Bilinmeyen';
+            await startDownload(url, format, fileFormat, quality, videoTitle, 'link-error', btnId);
         }
 
         function addDownloadToQueue(downloadId, title, formatText, format) {
             activeDownloads.set(downloadId, {
                 title: title,
                 format: formatText,
-                type: format
+                type: format,
+                isPaused: false
             });
 
             const queueContainer = document.getElementById('download-queue');
@@ -868,7 +1361,7 @@
             downloadItem.innerHTML = `
                 <div class="download-item-header">
                     <div class="download-item-title" title="${title}">${title}</div>
-                    <div class="download-item-status" id="status-${downloadId}">Kuyruğa eklendi</div>
+                    <div class="download-item-status" id="status-${downloadId}">${translations[currentLang].status_queued}</div>
                 </div>
                 <div class="progress-bar-container">
                     <div class="progress-bar" id="progress-${downloadId}" style="width: 0%"></div>
@@ -877,8 +1370,49 @@
                     <span id="percent-${downloadId}">0%</span>
                     <span id="speed-${downloadId}"></span>
                 </div>
+                <div class="download-item-actions">
+                    <button class="btn btn-small btn-secondary" id="pause-btn-${downloadId}" onclick="pauseDownload('${downloadId}')">${translations[currentLang].btn_pause}</button>
+                    <button class="btn btn-small btn-primary" id="resume-btn-${downloadId}" onclick="resumeDownload('${downloadId}')" style="display: none;">${translations[currentLang].btn_resume}</button>
+                </div>
             `;
             queueContainer.appendChild(downloadItem);
+        }
+
+        async function pauseDownload(downloadId) {
+            try {
+                const response = await fetch(`/api/download/pause/${downloadId}`, { method: 'POST' });
+                const data = await response.json();
+                if (data.success) {
+                    const download = activeDownloads.get(downloadId);
+                    if (download) download.isPaused = true;
+                    
+                    document.getElementById(`pause-btn-${downloadId}`).style.display = 'none';
+                    document.getElementById(`resume-btn-${downloadId}`).style.display = 'inline-block';
+                    document.getElementById(`status-${downloadId}`).textContent = translations[currentLang].status_paused;
+                }
+            } catch (error) {
+                console.error('Pause error:', error);
+            }
+        }
+
+        async function resumeDownload(downloadId) {
+            try {
+                const response = await fetch(`/api/download/resume/${downloadId}`, { method: 'POST' });
+                const data = await response.json();
+                if (data.success) {
+                    const download = activeDownloads.get(downloadId);
+                    if (download) download.isPaused = false;
+
+                    document.getElementById(`resume-btn-${downloadId}`).style.display = 'none';
+                    document.getElementById(`pause-btn-${downloadId}`).style.display = 'inline-block';
+                    document.getElementById(`status-${downloadId}`).textContent = translations[currentLang].status_starting;
+                    
+                    // Progress takibini tekrar başlat (eğer durmuşsa)
+                    trackDownloadProgress(downloadId);
+                }
+            } catch (error) {
+                console.error('Resume error:', error);
+            }
         }
 
         async function trackDownloadProgress(downloadId) {
@@ -896,17 +1430,17 @@
                     if (!downloadItem) return;
 
                     if (status.status === 'not_found') {
-                        statusText.textContent = 'İndirme bulunamadı';
+                        statusText.textContent = translations[currentLang].status_not_found;
                         downloadItem.style.borderColor = 'var(--error-text)';
                         return; // Stop checking
                     } else if (status.status === 'queued') {
-                        statusText.textContent = 'Kuyruğa eklendi';
+                        statusText.textContent = translations[currentLang].status_queued;
                         progressBar.style.width = '0%';
                         percentText.textContent = '0%';
                         setTimeout(checkStatus, 1000);
                     } else if (status.status === 'downloading') {
                         downloadItem.classList.add('active');
-                        statusText.textContent = 'İndiriliyor...';
+                        statusText.textContent = translations[currentLang].status_downloading;
                         progressBar.style.width = `${status.percent}%`;
                         percentText.textContent = `${status.percent.toFixed(1)}%`;
                         
@@ -917,18 +1451,26 @@
                         
                         if (status.eta) {
                             const minutes = Math.floor(status.eta / 60);
-                            const seconds = status.eta % 60;
-                            statusText.textContent = `İndiriliyor... (${minutes}:${seconds.toString().padStart(2, '0')} kaldı)`;
+                            const seconds = Math.floor(status.eta % 60);
+                            statusText.textContent = `${translations[currentLang].status_downloading} (${minutes}:${seconds.toString().padStart(2, '0')}${translations[currentLang].remains})`;
                         }
                         
-                        setTimeout(checkStatus, 500);
+                        const download = activeDownloads.get(downloadId);
+                        if (download && !download.isPaused) {
+                            setTimeout(checkStatus, 500);
+                        }
+                    } else if (status.status === 'paused') {
+                        statusText.textContent = translations[currentLang].status_paused;
+                        document.getElementById(`pause-btn-${downloadId}`).style.display = 'none';
+                        document.getElementById(`resume-btn-${downloadId}`).style.display = 'inline-block';
+                        // checkStatus'u çağırma, resume basılınca tekrar başlayacak
                     } else if (status.status === 'processing') {
-                        statusText.textContent = 'İşleniyor...';
+                        statusText.textContent = translations[currentLang].status_processing;
                         progressBar.style.width = '95%';
                         percentText.textContent = '95%';
                         setTimeout(checkStatus, 500);
                     } else if (status.status === 'completed') {
-                        statusText.textContent = 'Tamamlandı!';
+                        statusText.textContent = translations[currentLang].status_completed;
                         progressBar.style.width = '100%';
                         percentText.textContent = '100%';
                         speedText.textContent = '';
@@ -1005,8 +1547,8 @@
                 card.className = 'result-card';
                 card.onclick = () => {
                     document.getElementById('video-url').value = result.url;
-                    switchTab('link');
-                    document.querySelector('.tab-button').click();
+                    switchTab(null, 'download');
+                    switchMode('single');
                     getVideoInfo();
                 };
 
@@ -1056,6 +1598,222 @@
         function hideSuccess(id) {
             document.getElementById(id).classList.remove('active');
         }
+
+        // Playlist işlemleri
+        function switchPlaylistDownloadType(type) {
+            playlistCurrentType = type === 'audio' ? 'audio' : 'video';
+
+            const videoBtn = document.getElementById('playlist-video-type-btn');
+            const audioBtn = document.getElementById('playlist-audio-type-btn');
+            const videoOptions = document.getElementById('playlist-video-options');
+            const audioOptions = document.getElementById('playlist-audio-options');
+
+            if (playlistCurrentType === 'video') {
+                videoBtn.classList.add('active');
+                audioBtn.classList.remove('active');
+                videoOptions.style.display = 'block';
+                audioOptions.style.display = 'none';
+            } else {
+                audioBtn.classList.add('active');
+                videoBtn.classList.remove('active');
+                audioOptions.style.display = 'block';
+                videoOptions.style.display = 'none';
+            }
+
+            savePlaylistDefaults();
+        }
+
+        function savePlaylistDefaults() {
+            try {
+                const defaults = {
+                    type: playlistCurrentType,
+                    videoFormat: document.getElementById('playlist-video-format')?.value || 'mp4',
+                    videoQuality: document.getElementById('playlist-video-quality')?.value || 'best',
+                    audioFormat: document.getElementById('playlist-audio-format')?.value || 'wav',
+                    audioQuality: document.getElementById('playlist-audio-quality')?.value || '320',
+                };
+                localStorage.setItem('playlistDefaults', JSON.stringify(defaults));
+            } catch (e) {
+                console.warn('Playlist varsayılanları kaydedilemedi:', e);
+            }
+        }
+
+        function loadPlaylistDefaults() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('playlistDefaults') || '{}');
+                if (!saved || typeof saved !== 'object') return;
+
+                if (saved.videoFormat && document.getElementById('playlist-video-format')) {
+                    document.getElementById('playlist-video-format').value = saved.videoFormat;
+                }
+                if (saved.videoQuality && document.getElementById('playlist-video-quality')) {
+                    document.getElementById('playlist-video-quality').value = saved.videoQuality;
+                }
+                if (saved.audioFormat && document.getElementById('playlist-audio-format')) {
+                    document.getElementById('playlist-audio-format').value = saved.audioFormat;
+                }
+                if (saved.audioQuality && document.getElementById('playlist-audio-quality')) {
+                    document.getElementById('playlist-audio-quality').value = saved.audioQuality;
+                }
+
+                if (saved.type) {
+                    switchPlaylistDownloadType(saved.type);
+                } else {
+                    switchPlaylistDownloadType('video');
+                }
+            } catch (e) {
+                console.warn('Playlist varsayılanları yüklenemedi:', e);
+                switchPlaylistDownloadType('video');
+            }
+        }
+
+        async function loadPlaylistFromInput() {
+            const url = document.getElementById('playlist-url').value.trim();
+            if (!url) {
+                showError('playlist-error', 'Lütfen bir playlist URL\'si girin');
+                return;
+            }
+            await loadPlaylist(url);
+        }
+
+        async function loadPlaylist(url) {
+            showLoading('playlist-loading', true);
+            hideError('playlist-error');
+            document.getElementById('playlist-details').style.display = 'none';
+            document.getElementById('playlist-actions').style.display = 'none';
+
+            try {
+                const response = await fetch('/api/playlist/info', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ 
+                        url: url,
+                        lang: currentLang
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    showError('playlist-error', data.error);
+                    return;
+                }
+
+                currentPlaylistInfo = data;
+                renderPlaylistInfo();
+            } catch (error) {
+                showError('playlist-error', 'Bir hata oluştu: ' + error.message);
+            } finally {
+                showLoading('playlist-loading', false);
+            }
+        }
+
+        function renderPlaylistInfo() {
+            if (!currentPlaylistInfo) return;
+
+            const thumbEl = document.getElementById('playlist-thumbnail');
+            const titleEl = document.getElementById('playlist-title');
+            const metaEl = document.getElementById('playlist-meta');
+            const itemsContainer = document.getElementById('playlist-items');
+
+            if (currentPlaylistInfo.thumbnail) {
+                thumbEl.src = currentPlaylistInfo.thumbnail;
+                thumbEl.style.display = 'block';
+            } else {
+                thumbEl.style.display = 'none';
+            }
+
+            titleEl.textContent = currentPlaylistInfo.title || 'Playlist';
+            const count = currentPlaylistInfo.video_count || (currentPlaylistInfo.entries ? currentPlaylistInfo.entries.length : 0);
+            const uploader = currentPlaylistInfo.uploader || '';
+            metaEl.textContent = `${uploader ? uploader + ' • ' : ''}${count} video`;
+
+            itemsContainer.innerHTML = '';
+            (currentPlaylistInfo.entries || []).forEach((item, index) => {
+                const row = document.createElement('div');
+                row.className = 'playlist-item';
+                row.dataset.titleLower = (item.title || '').toLowerCase();
+                const durationText = formatDuration(item.duration || 0);
+                const displayTitle = `${index + 1}. ${item.title}`;
+                row.innerHTML = `
+                    <label class="playlist-item-main">
+                        <input type="checkbox" class="playlist-select" data-index="${index}" />
+                        <div class="playlist-item-info">
+                            <div class="playlist-item-title" title="${item.title}">${displayTitle}</div>
+                            <div class="playlist-item-meta">${durationText}</div>
+                        </div>
+                    </label>
+                `;
+                itemsContainer.appendChild(row);
+            });
+
+            document.getElementById('playlist-details').style.display = 'block';
+            document.getElementById('playlist-actions').style.display = (currentPlaylistInfo.entries && currentPlaylistInfo.entries.length) ? 'flex' : 'none';
+        }
+
+        function togglePlaylistSelectAll(checked) {
+            document.querySelectorAll('.playlist-select').forEach(cb => {
+                cb.checked = checked;
+            });
+            const master = document.getElementById('playlist-select-all');
+            if (master) master.checked = checked;
+        }
+
+        function filterPlaylistItems(query) {
+            const q = (query || '').toLowerCase().trim();
+            const itemsContainer = document.getElementById('playlist-items');
+            if (!itemsContainer) return;
+
+            const rows = itemsContainer.querySelectorAll('.playlist-item');
+            rows.forEach(row => {
+                const title = row.dataset.titleLower || '';
+                if (!q || title.includes(q)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        async function downloadSelectedFromPlaylist() {
+            if (!currentPlaylistInfo || !currentPlaylistInfo.entries || !currentPlaylistInfo.entries.length) {
+                showError('playlist-error', 'Önce bir playlist yükleyin');
+                return;
+            }
+
+            const selectedIndexes = Array.from(document.querySelectorAll('.playlist-select'))
+                .filter(cb => cb.checked)
+                .map(cb => parseInt(cb.dataset.index, 10))
+                .filter(i => !Number.isNaN(i));
+
+            if (!selectedIndexes.length) {
+                showError('playlist-error', 'Lütfen en az bir video seçin');
+                return;
+            }
+
+            let fileFormat, quality;
+            if (playlistCurrentType === 'audio') {
+                fileFormat = document.getElementById('playlist-audio-format').value;
+                quality = document.getElementById('playlist-audio-quality').value;
+            } else {
+                fileFormat = document.getElementById('playlist-video-format').value;
+                quality = document.getElementById('playlist-video-quality').value;
+            }
+
+            hideError('playlist-error');
+
+            for (const idx of selectedIndexes) {
+                const item = currentPlaylistInfo.entries[idx];
+                if (!item || !item.url) continue;
+                await startDownload(item.url, playlistCurrentType, fileFormat, quality, item.title, 'playlist-error', 'btn-download-playlist');
+            }
+        }
+
+        // İlk yüklemede playlist varsayılanlarını ve modu yükle
+        loadPlaylistDefaults();
+        switchMode('single');
     </script>
 </body>
 </html>

@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.pyo
+.env
+.env.*
+.venv/
+venv/
+downloads/
+*.log
+.git/
+.gitignore
+README.md

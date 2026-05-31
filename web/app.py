@@ -19,6 +19,8 @@ CORS(app)
 # İndirme durumları ve kuyruğu
 download_queue = {}
 download_status = {}
+download_tasks = {}  # İndirme parametrelerini saklar
+stop_events = {}     # İndirmeyi durdurmak için sinyaller
 download_lock = threading.Lock()
 
 # YouTube Data API v3 için (opsiyonel - arama için)
@@ -76,12 +78,15 @@ def extract_video_id(url):
     return None
 
 
-def get_video_info(url):
+def get_video_info(url, lang='tr'):
     """Video bilgilerini alır ve maksimum kaliteyi tespit eder"""
     url = clean_youtube_url(url)
     ydl_opts = {
         'quiet': True,
         'no_warnings': True,
+        'headers': {
+            'Accept-Language': 'tr-TR,tr;q=0.9' if lang == 'tr' else 'en-US,en;q=0.9'
+        }
     }
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -135,6 +140,76 @@ def get_video_info(url):
         return {'error': str(e)}
 
 
+def get_playlist_info(url, lang='tr'):
+    """Playlist bilgilerini ve içindeki videoları döndürür"""
+    # Playlist özelinde URL'yi fazla temizlemeden kullanmak daha güvenli
+    if not url:
+        return {'error': 'Playlist URL gerekli'}
+
+    ydl_opts = {
+        'quiet': True,
+        'no_warnings': True,
+        'extract_flat': True,  # Sadece meta bilgilerini al, indirme yok
+        'headers': {
+            'Accept-Language': 'tr-TR,tr;q=0.9' if lang == 'tr' else 'en-US,en;q=0.9'
+        }
+    }
+
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+
+        # Playlist kontrolü
+        if info.get('_type') != 'playlist' and 'entries' not in info:
+            return {'error': 'Bu URL bir playlist içermiyor'}
+
+        entries = []
+        for entry in info.get('entries', []) or []:
+            if not entry:
+                continue
+
+            video_id = entry.get('id')
+            if not video_id:
+                continue
+
+            # Thumbnail önceliği: entry.thumbnails -> entry.thumbnail -> varsayılan YouTube thumbnail
+            thumb_url = None
+            thumbs = entry.get('thumbnails') or []
+            if thumbs:
+                # En son genelde en yüksek kalite olur
+                thumb_url = thumbs[-1].get('url') or thumbs[0].get('url')
+            if not thumb_url:
+                thumb_url = entry.get('thumbnail')
+            if not thumb_url:
+                thumb_url = f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg"
+
+            entries.append({
+                'video_id': video_id,
+                'title': entry.get('title', 'Bilinmeyen'),
+                'url': f"https://www.youtube.com/watch?v={video_id}",
+                'duration': entry.get('duration', 0),
+                'thumbnail': thumb_url,
+            })
+
+        if not entries:
+            return {'error': 'Playlist boş veya erişilemiyor'}
+
+        # Playlist genel resmi: liste thumbnail'i ya da ilk videonun thumbnail'i
+        playlist_thumb = info.get('thumbnail')
+        if not playlist_thumb and entries:
+            playlist_thumb = entries[0]['thumbnail']
+
+        return {
+            'title': info.get('title', 'Playlist'),
+            'uploader': info.get('uploader') or info.get('channel', ''),
+            'thumbnail': playlist_thumb,
+            'video_count': len(entries),
+            'entries': entries,
+        }
+    except Exception as e:
+        return {'error': str(e)}
+
+
 def download_video_with_progress(download_id, url, format_type='video', file_format='mp4', quality='best'):
     """Video veya ses indirir ve progress takibi yapar"""
     url = clean_youtube_url(url)
@@ -147,6 +222,10 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
         try:
             status = d.get('status')
             if status == 'downloading':
+                # Durdurma sinyalini kontrol et
+                if download_id in stop_events and stop_events[download_id].is_set():
+                    raise Exception("DOWNLOAD_ABORTED")
+
                 total = d.get('total_bytes') or d.get('total_bytes_estimate', 0)
                 downloaded = d.get('downloaded_bytes', 0)
                 if total and total > 0:
@@ -212,19 +291,19 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
             
             # Kalite format string'leri - yt-dlp format seçimi
             if quality == 'best':
-                format_string = 'bestvideo+bestaudio/best'
+                format_string = 'bestvideo+bestaudio[ext=m4a]/bestvideo+bestaudio/best'
             else:
                 # Kalite değerini sayıya çevir (örn: '1080p' -> 1080)
                 height = int(quality.replace('p', ''))
-                
-                if video_format == 'mp4':
-                    # MP4 için: belirtilen kalitede video + en iyi ses
-                    format_string = f'bestvideo[height<={height}][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<={height}]+bestaudio/best[height<={height}][ext=mp4]/best[ext=mp4]/best'
-                elif video_format == 'mkv':
-                    # MKV için: belirtilen kalitede video + en iyi ses
-                    format_string = f'bestvideo[height<={height}]+bestaudio/best[height<={height}]/best'
-                else:
-                    format_string = f'bestvideo[height<={height}]+bestaudio/best'
+                # ext=mp4 filtresi kullanılmaz: YouTube 1080p+ akışları genelde webm/vp9
+                # olur; mp4 filtresi yalnızca 360p gibi düşük progressive formatları seçer.
+                format_string = (
+                    f'bestvideo[height={height}]+bestaudio[ext=m4a]/'
+                    f'bestvideo[height={height}]+bestaudio/'
+                    f'bestvideo[height<={height}]+bestaudio[ext=m4a]/'
+                    f'bestvideo[height<={height}]+bestaudio/'
+                    f'best[height<={height}]/best'
+                )
             
             ydl_opts = {
                 'format': format_string,
@@ -235,6 +314,11 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
                 'quiet': True,
                 'no_warnings': True,
             }
+            # MP4: Opus ses Windows oynatıcılarında desteklenmez, AAC'ye dönüştür
+            if video_format == 'mp4':
+                ydl_opts['postprocessor_args'] = {
+                    'Merger': ['-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k'],
+                }
         
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)
@@ -261,11 +345,21 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
                     'title': info.get('title', 'Bilinmeyen')
                 }
     except Exception as e:
+        error_msg = str(e)
+        status_val = 'error'
+        
+        if error_msg == "DOWNLOAD_ABORTED":
+            status_val = 'paused'
+            error_msg = None
+            print(f"Download {download_id} paused by user.")
+        
         with download_lock:
             download_status[download_id] = {
-                'status': 'error',
-                'error': str(e)
+                'status': status_val,
+                'error': error_msg
             }
+            if status_val == 'error':
+                print(f"Download error for {download_id}: {error_msg}")
 
 
 def search_youtube(query, max_results=10):
@@ -335,11 +429,26 @@ def get_info():
     """Video bilgilerini döndürür"""
     data = request.json
     url = data.get('url', '')
+    lang = data.get('lang', 'tr')
     
     if not url:
         return jsonify({'error': 'URL gerekli'}), 400
     
-    info = get_video_info(url)
+    info = get_video_info(url, lang)
+    return jsonify(info)
+
+
+@app.route('/api/playlist/info', methods=['POST'])
+def get_playlist():
+    """Playlist bilgilerini döndürür"""
+    data = request.json
+    url = data.get('url', '')
+    lang = data.get('lang', 'tr')
+
+    if not url:
+        return jsonify({'error': 'Playlist URL gerekli'}), 400
+
+    info = get_playlist_info(url, lang)
     return jsonify(info)
 
 
@@ -364,6 +473,14 @@ def download():
             'status': 'queued',
             'percent': 0
         }
+        # Parametreleri sakla (devam ettirmek için)
+        download_tasks[download_id] = {
+            'url': url,
+            'format_type': format_type,
+            'file_format': file_format,
+            'quality': quality
+        }
+        stop_events[download_id] = threading.Event()
     
     # Arka planda indirmeyi başlat
     thread = threading.Thread(
@@ -377,6 +494,47 @@ def download():
         'success': True,
         'download_id': download_id
     })
+
+
+@app.route('/api/download/pause/<download_id>', methods=['POST'])
+def pause_download(download_id):
+    """İndirmeyi duraklatır"""
+    with download_lock:
+        if download_id in stop_events:
+            stop_events[download_id].set()
+            return jsonify({'success': True})
+        return jsonify({'error': 'İndirme bulunamadı'}), 404
+
+
+@app.route('/api/download/resume/<download_id>', methods=['POST'])
+def resume_download(download_id):
+    """Duraklatılmış indirmeyi devam ettirir"""
+    with download_lock:
+        task = download_tasks.get(download_id)
+        if not task:
+            return jsonify({'error': 'İndirme görevi bulunamadı'}), 404
+        
+        # Eğer zaten çalışıyorsa bir şey yapma
+        status = download_status.get(download_id, {})
+        if status.get('status') == 'downloading':
+            return jsonify({'success': True, 'message': 'Zaten indiriliyor'})
+
+        # Durumu güncelle
+        download_status[download_id] = {
+            'status': 'queued',
+            'percent': status.get('percent', 0)
+        }
+        stop_events[download_id] = threading.Event()
+        
+    # Yeni thread başlat
+    thread = threading.Thread(
+        target=download_video_with_progress,
+        args=(download_id, task['url'], task['format_type'], task['file_format'], task['quality']),
+        daemon=True
+    )
+    thread.start()
+    
+    return jsonify({'success': True})
 
 
 @app.route('/api/download/status/<download_id>')
@@ -484,4 +642,6 @@ def search():
 
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    port = int(os.getenv('PORT', 5000))
+    debug = os.getenv('FLASK_DEBUG', 'false').lower() == 'true'
+    app.run(host='0.0.0.0', port=port, debug=debug)
