@@ -44,18 +44,18 @@
         }
 
         [data-theme="dark"] {
-            /* Koyu Tema - Cobalt / Linear Mat Derinlik */
-            --bg-page: #090a0f;
-            --bg-card: #111319;
-            --bg-card-subtle: #161922;
-            --bg-card-muted: #1e2230;
-            --bg-input: #0e1017;
+            /* Koyu Tema - Doal Antrasit / Obsidian Minimalizm */
+            --bg-page: #0b0c0e;
+            --bg-card: #131417;
+            --bg-card-subtle: #191b1f;
+            --bg-card-muted: #212328;
+            --bg-input: #0e0f12;
             --text-main: #f8fafc;
             --text-muted: #94a3b8;
             --text-subtle: #64748b;
             --text-inverse: #ffffff;
-            --border-color: rgba(255, 255, 255, 0.08);
-            --border-subtle: rgba(255, 255, 255, 0.14);
+            --border-color: rgba(255, 255, 255, 0.07);
+            --border-subtle: rgba(255, 255, 255, 0.12);
             --border-focus: #3b82f6;
             --accent-primary: #3b82f6;
             --accent-hover: #2563eb;
@@ -67,9 +67,9 @@
             --error-color: #f87171;
             --error-bg: rgba(239, 68, 68, 0.12);
             --warning-color: #fbbf24;
-            --shadow-card: 0 10px 30px -5px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
-            --shadow-subtle: 0 2px 4px 0 rgba(0, 0, 0, 0.3);
-            --pill-bg: #1a1e29;
+            --shadow-card: 0 10px 30px -5px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
+            --shadow-subtle: 0 2px 4px 0 rgba(0, 0, 0, 0.4);
+            --pill-bg: #18191d;
             --pill-text: #cbd5e1;
         }
 
@@ -2929,6 +2929,16 @@
                 btnFile.style.display = 'flex';
                 if (qualityContainer) qualityContainer.style.display = 'none';
                 actionsGrid.classList.add('download-actions-single');
+
+                const btnFileMain = btnFile.querySelector('.btn-main-label span:last-child');
+                const btnFileSub = btnFile.querySelector('.btn-subtext');
+                if (data.is_folder || (data.file_count && data.file_count > 1)) {
+                    if (btnFileMain) btnFileMain.textContent = `Tümünü İndir (${data.file_count} Dosya .ZIP)`;
+                    if (btnFileSub) btnFileSub.textContent = 'Klasör içeriği arşivlenerek tek paket halinde indirilir';
+                } else {
+                    if (btnFileMain) btnFileMain.textContent = 'Dosyayı İndir';
+                    if (btnFileSub) btnFileSub.textContent = 'Orijinal dosya doğrudan indirilir';
+                }
             } else {
                 btnVideo.style.display = 'flex';
                 btnAudio.style.display = 'flex';
@@ -2958,7 +2968,11 @@
             } else if (type === 'audio') {
                 formatLabel = `MP3 (${quality} kbps)`;
             } else if (type === 'file') {
-                formatLabel = 'Orijinal Dosya';
+                if (currentUnivData && (currentUnivData.is_folder || (currentUnivData.file_count && currentUnivData.file_count > 1))) {
+                    formatLabel = `ZIP Arşivi (${currentUnivData.file_count} Dosya)`;
+                } else {
+                    formatLabel = 'Orijinal Dosya';
+                }
             }
 
             const platform = detectPlatform(currentUnivUrl);
@@ -3407,6 +3421,12 @@
                             item.status = 'downloading';
                             item.percent = Math.min(99.9, Math.max(0, statusData.percent || 0));
 
+                            if (statusData.file_current) {
+                                item.fileCurrent = statusData.file_current;
+                            } else {
+                                item.fileCurrent = '';
+                            }
+
                             if (statusData.speed) {
                                 const speedMB = (statusData.speed / (1024 * 1024)).toFixed(2);
                                 item.speed = `${speedMB} MB/s`;
@@ -3605,7 +3625,13 @@
             }
             if (fill) fill.style.width = `${item.percent || 0}%`;
             if (pct) pct.textContent = `${(item.percent || 0).toFixed(1)}%`;
-            if (speed) speed.textContent = item.speed || '';
+            if (speed) {
+                if (item.fileCurrent && item.status === 'downloading') {
+                    speed.textContent = `${item.speed ? item.speed + ' • ' : ''}${item.fileCurrent}`;
+                } else {
+                    speed.textContent = item.speed || '';
+                }
+            }
             if (eta) eta.textContent = item.eta || '';
             if (controls) controls.innerHTML = renderCardControlsHtml(item);
         }

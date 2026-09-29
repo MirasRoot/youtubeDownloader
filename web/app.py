@@ -14,7 +14,7 @@ import time
 import base64
 import html
 import mimetypes
-from urllib.parse import urlparse, parse_qs, quote, urlencode, urlunparse
+from urllib.parse import urlparse, parse_qs, quote, urlencode, urlunparse, urljoin
 from collections import defaultdict
 import logging
 import ipaddress
@@ -22,6 +22,7 @@ import socket
 import hashlib
 import math
 import subprocess
+import zipfile
 
 # Logger yapılandırması
 logging.basicConfig(level=logging.INFO, format='[%(asctime)s] %(levelname)s: %(message)s')
@@ -257,12 +258,87 @@ def get_gofile_wt_dynamic(token, user_agent=None, language=None):
     return get_gofile_wt(token, ua, lang)
 
 
+def format_file_size(bytes_val):
+    """Bayt deerini okunabilir boyuta evirir (KB, MB, GB)"""
+    if not bytes_val or bytes_val <= 0:
+        return "0 B"
+    num = float(bytes_val)
+    for unit in ['B', 'KB', 'MB', 'GB', 'TB']:
+        if num < 1024.0:
+            return f"{num:.1f} {unit}".replace('.0 ', ' ')
+        num /= 1024.0
+    return f"{num:.1f} PB"
+
+
+def fetch_gofile_contents_recursive(content_id, req_headers, current_rel_path="", visited_ids=None, depth=0):
+    """
+    Gofile klasrn ve alt klasrlerini recursive olarak tarar.
+    Tm indirilebilir dosyalar relative path (klasor/dosya.mp4) bilgisiyle dndrr.
+    """
+    if visited_ids is None:
+        visited_ids = set()
+    if depth > 10 or content_id in visited_ids:
+        return []
+    visited_ids.add(content_id)
+
+    try:
+        res = requests.get(f'https://api.gofile.io/contents/{content_id}', headers=req_headers, timeout=15)
+        res_data = res.json() if res.status_code in (200, 401) and res.text else {}
+        if res.status_code == 401 or res_data.get('status') == 'error-notPremium':
+            token = req_headers.get('Cookie', '').replace('accountToken=', '').strip()
+            dyn_wt = get_gofile_wt_dynamic(token, req_headers.get('User-Agent'), GOFILE_LANGUAGE)
+            req_headers['X-Website-Token'] = dyn_wt
+            res = requests.get(f'https://api.gofile.io/contents/{content_id}', headers=req_headers, timeout=15)
+            res_data = res.json() if res.status_code in (200, 401) and res.text else {}
+
+        if res.status_code != 200 or res_data.get('status') != 'ok':
+            return []
+
+        data = res_data.get('data', {})
+        if data.get('canAccess') is False:
+            return []
+
+        collected_files = []
+        children = data.get('children', {})
+        items = []
+        if isinstance(children, dict):
+            items = list(children.values())
+        elif isinstance(children, list):
+            items = children
+        elif data.get('type') == 'file':
+            items = [data]
+
+        for item in items:
+            item_type = item.get('type')
+            item_name = item.get('name', f"item_{item.get('id', 'unknown')}")
+            if item_type == 'file':
+                rel_file_path = f"{current_rel_path}/{item_name}".lstrip('/') if current_rel_path else item_name
+                collected_files.append({
+                    'id': item.get('id'),
+                    'name': item_name,
+                    'path': rel_file_path,
+                    'link': item.get('link'),
+                    'size': item.get('size', 0),
+                    'mimetype': item.get('mimetype', '')
+                })
+            elif item_type == 'folder':
+                subfolder_id = item.get('id')
+                subfolder_path = f"{current_rel_path}/{item_name}".lstrip('/') if current_rel_path else item_name
+                sub_files = fetch_gofile_contents_recursive(subfolder_id, req_headers, subfolder_path, visited_ids, depth + 1)
+                collected_files.extend(sub_files)
+
+        return collected_files
+    except Exception as e:
+        logger.warning(f"Gofile recursive fetch error at {content_id}: {e}")
+        return []
+
+
 def get_gofile_info(url):
-    """Gofile.io dosya ve klasör bilgilerini güncel token ve wt güvenlik doğrulamasıyla alır"""
+    """Gofile.io dosya ve oklu dosya/klasr bilgilerini gncel token ve wt gvenlik dorulamasyla alr"""
     try:
         match = re.search(r'gofile\.io/(?:d/|contents/)?([a-zA-Z0-9_-]+)', url)
         if not match:
-            return {'error': 'Geçerli bir Gofile.io bağlantısı bulunamadı (Örn: https://gofile.io/d/XXXXXX)'}
+            return {'error': 'Geerli bir Gofile.io balants bulunamad (rn: https://gofile.io/d/XXXXXX)'}
         content_id = match.group(1)
 
         headers = {
@@ -270,7 +346,7 @@ def get_gofile_info(url):
             'Accept-Language': 'en-US,en;q=0.9',
         }
 
-        # 1. Token alma (Environment variable veya yeni misafir hesabı)
+        # 1. Token alma (Environment variable veya yeni misafir hesab)
         token = os.getenv('GOFILE_API_TOKEN', '')
         if not token:
             acc_res = requests.post('https://api.gofile.io/accounts', headers=headers, timeout=10)
@@ -278,9 +354,9 @@ def get_gofile_info(url):
                 token = acc_res.json().get('data', {}).get('token', '')
 
         if not token:
-            return {'error': 'Gofile misafir yetkilendirme jetonu (token) alınamadı.'}
+            return {'error': 'Gofile misafir yetkilendirme jetonu (token) alnamad.'}
 
-        # 2. X-Website-Token (wt) oluşturma
+        # 2. X-Website-Token (wt) oluturma
         wt = get_gofile_wt(token, headers['User-Agent'], GOFILE_LANGUAGE)
 
         req_headers = {
@@ -303,65 +379,142 @@ def get_gofile_info(url):
             res_data = res.json() if res.status_code in (200, 401) and res.text else {}
 
         if res.status_code != 200:
-            return {'error': f"Gofile API hatası (HTTP {res.status_code}): {res_data.get('status', 'Bilinmeyen durum')}"}
+            return {'error': f"Gofile API hatas (HTTP {res.status_code}): {res_data.get('status', 'Bilinmeyen durum')}"}
 
         if res_data.get('status') != 'ok':
             status_msg = res_data.get('status', 'Bilinmeyen hata')
             if status_msg == 'error-notFound':
-                return {'error': 'Gofile içeriği bulunamadı veya silinmiş.'}
+                return {'error': 'Gofile ierii bulunamad veya silinmi.'}
             elif status_msg == 'error-passwordRequired':
-                return {'error': 'Bu Gofile içeriği şifrelidir.'}
-            return {'error': f"Gofile hatası: {status_msg}"}
+                return {'error': 'Bu Gofile ierii ifrelidir.'}
+            return {'error': f"Gofile hatas: {status_msg}"}
 
         data = res_data.get('data', {})
         if data.get('canAccess') is False:
-            return {'error': 'Bu Gofile içeriğine erişim izni bulunmuyor veya parola gereklidir.'}
+            return {'error': 'Bu Gofile ieriine eriim izni bulunmuyor veya parola gereklidir.'}
 
-        children = data.get('children', {})
+        raw_files = []
+        is_direct_file = (data.get('type') == 'file')
+        content_name = data.get('name') or f'gofile_{content_id}'
+
+        if is_direct_file:
+            raw_files = [{
+                'id': data.get('id'),
+                'name': content_name,
+                'path': content_name,
+                'link': data.get('link'),
+                'size': data.get('size', 0),
+                'mimetype': data.get('mimetype', '')
+            }]
+        else:
+            children = data.get('children', {})
+            items = []
+            if isinstance(children, dict):
+                items = list(children.values())
+            elif isinstance(children, list):
+                items = children
+
+            visited_ids = {content_id}
+            for item in items:
+                item_type = item.get('type')
+                item_name = item.get('name', f"item_{item.get('id', 'unknown')}")
+                if item_type == 'file':
+                    raw_files.append({
+                        'id': item.get('id'),
+                        'name': item_name,
+                        'path': item_name,
+                        'link': item.get('link'),
+                        'size': item.get('size', 0),
+                        'mimetype': item.get('mimetype', '')
+                    })
+                elif item_type == 'folder':
+                    sub_id = item.get('id')
+                    sub_files = fetch_gofile_contents_recursive(sub_id, req_headers, item_name, visited_ids, 1)
+                    raw_files.extend(sub_files)
+
+        if not raw_files:
+            return {'error': 'Gofile klasrnde indirilebilir dosya bulunamad.'}
+
+        # 4. im akmas nleyici (Deduplication)
+        used_paths = set()
         files = []
-        if isinstance(children, dict):
-            files = list(children.values())
-        elif isinstance(children, list):
-            files = children
-        elif data.get('type') == 'file':
-            files = [data]
+        for f in raw_files:
+            p = f['path']
+            base, ext = os.path.splitext(p)
+            cnt = 1
+            new_p = p
+            while new_p in used_paths:
+                new_p = f"{base}_{cnt}{ext}"
+                cnt += 1
+            used_paths.add(new_p)
+            f['path'] = new_p
+            files.append(f)
 
-        if not files:
-            return {'error': 'Gofile klasöründe indirilebilir dosya bulunamadı.'}
+        total_size = sum(f.get('size', 0) for f in files)
+        file_count = len(files)
 
-        file_item = files[0]
-        file_name = file_item.get('name', f'gofile_{content_id}')
-        file_size = file_item.get('size', 0)
-        direct_link = file_item.get('link')
-        mimetype = file_item.get('mimetype', '')
+        # 5. Tek dosya durumu (ZIP gerekmez, orijinal dosya dorudan indirilir)
+        if file_count == 1:
+            file_item = files[0]
+            file_name = file_item['name']
+            file_size = file_item.get('size', 0)
+            direct_link = file_item.get('link')
+            mimetype = file_item.get('mimetype', '')
 
-        ext = os.path.splitext(file_name)[1].lstrip('.').lower()
-        if not ext and mimetype:
-            guessed = mimetypes.guess_extension(mimetype)
-            if guessed:
-                ext = guessed.lstrip('.').lower()
-        if not ext:
-            ext = 'bin'
+            ext = os.path.splitext(file_name)[1].lstrip('.').lower()
+            if not ext and mimetype:
+                guessed = mimetypes.guess_extension(mimetype)
+                if guessed:
+                    ext = guessed.lstrip('.').lower()
+            if not ext:
+                ext = 'bin'
 
+            return {
+                'title': file_name,
+                'file_size': file_size,
+                'size': file_size,
+                'is_gofile': True,
+                'is_folder': False,
+                'file_count': 1,
+                'files': files,
+                'direct_link': direct_link,
+                'extension': ext,
+                'ext': ext,
+                'token': token,
+                'thumbnail': '',
+                'duration': 0,
+                'uploader': 'Gofile.io',
+                'view_count': 0,
+                'max_quality': 'best',
+                'available_qualities': []
+            }
+
+        # 6. oklu dosya durumu (Klasr veya birden fazla dosya -> Otomatik ZIP)
+        human_size = format_file_size(total_size)
+        display_title = f"{content_name} ({file_count} Dosya, {human_size})"
         return {
-            'title': file_name,
-            'file_size': file_size,
-            'size': file_size,
+            'title': display_title,
+            'folder_name': content_name,
+            'file_size': total_size,
+            'size': total_size,
             'is_gofile': True,
-            'direct_link': direct_link,
-            'extension': ext,
-            'ext': ext,
+            'is_folder': True,
+            'file_count': file_count,
+            'files': files,
+            'direct_link': None,
+            'extension': 'zip',
+            'ext': 'zip',
             'token': token,
             'thumbnail': '',
             'duration': 0,
-            'uploader': 'Gofile.io',
+            'uploader': 'Gofile.io (Klasr)',
             'view_count': 0,
             'max_quality': 'best',
             'available_qualities': []
         }
     except Exception as e:
         logger.exception("Gofile info error")
-        return {'error': f'Gofile bilgileri alınırken hata oluştu: {str(e)}'}
+        return {'error': f'Gofile bilgileri alnrken hata olutu: {str(e)}'}
 
 
 def get_custom_stream_info(url):
@@ -613,7 +766,7 @@ def download_direct_stream(download_id, direct_link, filename, title, headers=No
 
 
 def download_gofile(download_id, url, format_type='video', file_format='mp4', quality='best'):
-    """Gofile.io doğrudan dosya indirmesi"""
+    """Gofile.io dosya veya klasr indirmesi (Tek dosya dorudan stream, oklu dosya ZIP streaming)"""
     info = get_gofile_info(url)
     if 'error' in info:
         with download_lock:
@@ -623,27 +776,212 @@ def download_gofile(download_id, url, format_type='video', file_format='mp4', qu
             }
         return
 
-    direct_link = info.get('direct_link')
-    if not direct_link:
+    files = info.get('files', [])
+    token = info.get('token', '')
+    req_headers = {
+        'User-Agent': GOFILE_USER_AGENT
+    }
+    if token:
+        req_headers['Authorization'] = f"Bearer {token}"
+        req_headers['Cookie'] = f"accountToken={token}"
+
+    # 1. Tek dosya durumu -> Asla ZIP yaplmaz, dorudan orijinal formatnda indirilir!
+    if len(files) == 1:
+        file_item = files[0]
+        direct_link = file_item.get('link')
+        if not direct_link:
+            with download_lock:
+                download_status[download_id] = {
+                    'status': 'error',
+                    'error': 'Gofile dorudan indirme balants bulunamad.'
+                }
+            return
+        filename = file_item.get('name', 'gofile_file')
+        download_direct_stream(download_id, direct_link, filename, filename, headers=req_headers, expected_total=file_item.get('size', 0))
+        return
+
+    # 2. oklu Dosya / Klasr Durumu -> ZIP Streaming ile dorudan arivleme
+    title = info.get('folder_name') or info.get('title', 'gofile_archive')
+    safe_title = re.sub(r'[\\/*?:"<>|]', "", title).strip() or "gofile_archive"
+    zip_filename = f"{safe_title}.zip" if not safe_title.lower().endswith('.zip') else safe_title
+    
+    temp_dir = tempfile.gettempdir()
+    temp_filepath = os.path.join(temp_dir, f"{download_id}.zip")
+    part_filepath = os.path.join(temp_dir, f"{download_id}.zip.part")
+
+    total_all_bytes = sum(f.get('size', 0) for f in files)
+    downloaded_all_bytes = 0
+    total_files = len(files)
+    failed_files = []
+
+    start_time = time.time()
+    last_update_time = 0
+    speed_window = []
+
+    try:
+        # Eski geici part dosyas varsa temizle
+        if os.path.exists(part_filepath):
+            try:
+                os.remove(part_filepath)
+            except OSError:
+                pass
+
+        with zipfile.ZipFile(part_filepath, 'w', compression=zipfile.ZIP_STORED, allowZip64=True) as zf:
+            for idx, f_info in enumerate(files, 1):
+                # ptal / Durdurma kontrol
+                if download_id in stop_events and stop_events[download_id].is_set():
+                    logger.info(f"Gofile zip download {download_id} cancelled by user.")
+                    with download_lock:
+                        download_status[download_id] = {
+                            'status': 'paused',
+                            'percent': round((downloaded_all_bytes / total_all_bytes * 100), 2) if total_all_bytes > 0 else 0,
+                            'downloaded': downloaded_all_bytes,
+                            'total': total_all_bytes
+                        }
+                    return
+
+                f_name = f_info.get('name')
+                f_path = f_info.get('path') or f_name
+                f_link = f_info.get('link')
+                f_size = f_info.get('size', 0)
+
+                if not f_link:
+                    failed_files.append((f_path, "ndirme balants yok"))
+                    continue
+
+                # Dosyay stream ederek dorudan ZIP arivine yaz (3 tekrar hakk)
+                success = False
+                last_err = ""
+                for attempt in range(3):
+                    if download_id in stop_events and stop_events[download_id].is_set():
+                        break
+                    try:
+                        file_req_headers = dict(req_headers)
+                        resp = requests.get(f_link, headers=file_req_headers, stream=True, timeout=25)
+                        if resp.status_code == 200:
+                            with zf.open(f_path, 'w', force_zip64=True) as dest_f:
+                                for chunk in resp.iter_content(chunk_size=128 * 1024):
+                                    if download_id in stop_events and stop_events[download_id].is_set():
+                                        raise DownloadCancelled("CANCELLED")
+                                    if chunk:
+                                        dest_f.write(chunk)
+                                        downloaded_all_bytes += len(chunk)
+
+                                        now = time.time()
+                                        if now - last_update_time >= 0.25:
+                                            last_update_time = now
+                                            percent = min((downloaded_all_bytes / total_all_bytes * 100), 99.5) if total_all_bytes > 0 else 0
+                                            speed_window.append((now, downloaded_all_bytes))
+                                            speed_window = [p for p in speed_window if now - p[0] <= 2.0]
+                                            if len(speed_window) > 1:
+                                                dt = speed_window[-1][0] - speed_window[0][0]
+                                                db = speed_window[-1][1] - speed_window[0][1]
+                                                speed = db / dt if dt > 0 else 0
+                                            else:
+                                                speed = downloaded_all_bytes / (now - start_time) if (now - start_time) > 0 else 0
+
+                                            eta = int((total_all_bytes - downloaded_all_bytes) / speed) if speed > 0 and total_all_bytes > downloaded_all_bytes else 0
+                                            with download_lock:
+                                                download_status[download_id] = {
+                                                    'status': 'downloading',
+                                                    'percent': round(percent, 2),
+                                                    'downloaded': downloaded_all_bytes,
+                                                    'total': total_all_bytes,
+                                                    'speed': speed,
+                                                    'eta': eta,
+                                                    'file_current': f"{idx}/{total_files}: {f_name}"
+                                                }
+                            success = True
+                            break
+                        else:
+                            last_err = f"HTTP {resp.status_code}"
+                            time.sleep(1)
+                    except DownloadCancelled:
+                        raise
+                    except Exception as err:
+                        last_err = str(err)
+                        time.sleep(1)
+
+                if not success:
+                    logger.warning(f"Gofile zip: dosya indirilemedi ({f_path}): {last_err}")
+                    failed_files.append((f_path, last_err))
+
+            # Baarsz dosyalar varsa ZIP iine rapor metni ekle (Kalanlar kurtarlr!)
+            if failed_files:
+                report_lines = [
+                    "MediaHub Gofile ndirici - Bilgilendirme Raporu",
+                    "=" * 50,
+                    f"Toplam {total_files} dosyadan {len(failed_files)} tanesi sunucu/a hatas nedeniyle indirilemedi:",
+                    ""
+                ]
+                for f_p, reason in failed_files:
+                    report_lines.append(f"- {f_p} (Hata: {reason})")
+                report_lines.append("")
+                report_lines.append(f"Kalan {total_files - len(failed_files)} dosya baaryla bu ZIP arivine eklenmitir.")
+                report_text = "\r\n".join(report_lines)
+                with zf.open("INDIRILEMEYEN_DOSYALAR.txt", 'w') as err_f:
+                    err_f.write(report_text.encode('utf-8'))
+
+        # ptal kontrol
+        if download_id in stop_events and stop_events[download_id].is_set():
+            if os.path.exists(part_filepath):
+                try:
+                    os.remove(part_filepath)
+                except OSError:
+                    pass
+            return
+
+        # Hibir dosya indirilemediyse hata ver
+        if len(failed_files) == total_files:
+            if os.path.exists(part_filepath):
+                try:
+                    os.remove(part_filepath)
+                except OSError:
+                    pass
+            with download_lock:
+                download_status[download_id] = {
+                    'status': 'error',
+                    'error': 'Klasrdeki dosyalarn hibiri indirilemedi.'
+                }
+            return
+
+        # Tamamland: part dosyasn hedef dosyaya ta
+        if os.path.exists(temp_filepath):
+            try:
+                os.remove(temp_filepath)
+            except OSError:
+                pass
+        os.rename(part_filepath, temp_filepath)
+
+        with download_lock:
+            download_status[download_id] = {
+                'status': 'completed',
+                'percent': 100,
+                'filename': zip_filename,
+                'filepath': temp_filepath,
+                'title': zip_filename
+            }
+        logger.info(f"Gofile zip download {download_id} completed: {temp_filepath} ({total_files} files)")
+
+    except DownloadCancelled:
+        logger.info(f"Gofile zip download {download_id} cancelled.")
+        if os.path.exists(part_filepath):
+            try:
+                os.remove(part_filepath)
+            except OSError:
+                pass
+    except Exception as e:
+        logger.exception(f"Gofile zip download error for {download_id}")
+        if os.path.exists(part_filepath):
+            try:
+                os.remove(part_filepath)
+            except OSError:
+                pass
         with download_lock:
             download_status[download_id] = {
                 'status': 'error',
-                'error': 'Gofile doğrudan indirme bağlantısı bulunamadı.'
+                'error': f'Ariv oluturulurken bir hata olutu: {str(e)}'
             }
-        return
-
-    title = info.get('title', 'gofile_download')
-    ext = info.get('ext') or info.get('extension') or 'bin'
-    filename = f"{title}.{ext}" if not title.lower().endswith(f".{ext.lower()}") else title
-
-    req_headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-    }
-    if info.get('token'):
-        req_headers['Authorization'] = f"Bearer {info['token']}"
-        req_headers['Cookie'] = f"accountToken={info['token']}"
-
-    download_direct_stream(download_id, direct_link, filename, title, headers=req_headers, expected_total=info.get('file_size', 0))
 
 
 def download_custom_stream(download_id, url, format_type='video', file_format='mp4', quality='best'):
@@ -682,6 +1020,307 @@ def download_custom_stream(download_id, url, format_type='video', file_format='m
 download_sxy = download_custom_stream
 
 
+# ==============================================================================
+# Space Bunny - Kademeli Katmanlı Video Sniffer (Tiered Cascade Sniffer)
+# ==============================================================================
+
+sniff_cache = {}
+SNIFF_CACHE_TTL = 900  # 15 dakika
+
+AD_PATTERNS = re.compile(
+    r'(doubleclick|googlesyndication|adnxs|adsterra|popads|vast|vpaid|tracker\.mp4|blank\.mp4|adzerk)',
+    re.I
+)
+DRM_PATTERNS = re.compile(
+    r'(widevine|cenc:pssh|SAMPLE-AES|clearkey)',
+    re.I
+)
+
+
+def get_from_sniff_cache(url):
+    """sniff_cache'ten TTL kontrolü yaparak veri alır."""
+    if not url:
+        return None
+    entry = sniff_cache.get(url)
+    if entry:
+        if time.time() - entry.get('_cached_at', 0) < SNIFF_CACHE_TTL:
+            return entry
+        else:
+            sniff_cache.pop(url, None)
+    return None
+
+
+def set_to_sniff_cache(url, data):
+    """sniff_cache'e veriyi zaman damgasıyla kaydeder."""
+    if not url or not data:
+        return
+    data['_cached_at'] = time.time()
+    sniff_cache[url] = data
+
+
+_cached_ydl_ies = None
+
+
+def has_native_extractor(url):
+    """yt-dlp'nin Generic harici yerel extractor'ı olup olmadığını kontrol eder (0.001 ms)"""
+    try:
+        global _cached_ydl_ies
+        if '_cached_ydl_ies' not in globals() or _cached_ydl_ies is None:
+            import yt_dlp
+            ydl = yt_dlp.YoutubeDL({'quiet': True})
+            _cached_ydl_ies = {k: v for k, v in ydl._ies.items() if k != 'Generic'}
+        for ie in _cached_ydl_ies.values():
+            if ie.suitable(url):
+                return True
+        return False
+    except Exception:
+        return False
+
+
+def unpack_dean_edwards(packed_js):
+    """Dean Edwards packer (eval(function(p,a,c,k,e,d)...)) kalıbını saf Python ile çözer."""
+    if not packed_js or not isinstance(packed_js, str):
+        return packed_js
+
+    pattern = r"}\s*\(\s*(['\"])(.*?)\1\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(['\"])(.*?)\5\.split\(['\"]\|['\"]\)"
+    match = re.search(pattern, packed_js, re.DOTALL)
+    if not match:
+        alt_pattern = r"eval\(function\(p,a,c,k,e,[rd]\).*?\}\((['\"])(.*?)\1\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(['\"])(.*?)\5\.split\(['\"]\|['\"]\)"
+        match = re.search(alt_pattern, packed_js, re.DOTALL)
+
+    if not match:
+        return packed_js
+
+    try:
+        payload = match.group(2)
+        radix = int(match.group(3))
+        count = int(match.group(4))
+        raw_keywords = match.group(6)
+        keywords = raw_keywords.split('|')
+
+        chars = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+        def _base_n(n, b):
+            if b <= 0 or b > len(chars):
+                return str(n)
+            if n == 0:
+                return chars[0]
+            res = []
+            while n > 0:
+                res.append(chars[n % b])
+                n //= b
+            return "".join(reversed(res))
+
+        lookup = {}
+        for i in range(count):
+            key = _base_n(i, radix)
+            val = keywords[i] if i < len(keywords) and keywords[i] else key
+            lookup[key] = val
+
+        def _replace_token(m):
+            token = m.group(0)
+            return lookup.get(token, token)
+
+        unpacked = re.sub(r'\b[0-9a-zA-Z]+\b', _replace_token, payload)
+        unpacked = unpacked.replace(r'\"', '"').replace(r"\'", "'").replace(r'\\', '\\')
+        return unpacked
+    except Exception as e:
+        logger.warning(f"Dean Edwards unpack error: {e}")
+        return packed_js
+
+
+def sniff_video_stream(page_url, depth=0):
+    """
+    Kademeli Katmanlı Video Sniffer (Tiered Cascade Sniffer):
+    HTML, Meta, Schema.org LD+JSON, Inline JS ve Dean Edwards unpacked JS üzerinden
+    .m3u8 ve .mp4 video akışlarını ayıklar. Bulunamazsa depth=1 ile en fazla 2 video iframe'ini inceler.
+    """
+    if not is_safe_url(page_url):
+        return {'found': False, 'error': 'Güvenlik gereği bu adrese erişilemez (SSRF Koruması).'}
+
+    req_headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7'
+    }
+
+    try:
+        content_chunks = []
+        total_read = 0
+        with requests.get(page_url, headers=req_headers, stream=True, timeout=(4, 8), allow_redirects=True) as resp:
+            if resp.status_code >= 400:
+                return {'found': False, 'error': f'Sayfa yüklenemedi (HTTP {resp.status_code})'}
+            for chunk in resp.iter_content(chunk_size=65536):
+                content_chunks.append(chunk)
+                total_read += len(chunk)
+                if total_read >= 2 * 1024 * 1024:  # İlk 2 MB
+                    break
+        raw_html = b''.join(content_chunks).decode('utf-8', errors='replace')
+    except Exception as e:
+        logger.warning(f"Sniffer fetch error for {page_url}: {e}")
+        return {'found': False, 'error': f'Sayfa içeriği okunamadı: {str(e)}'}
+
+    # 1. DRM Tespiti
+    if DRM_PATTERNS.search(raw_html):
+        return {'found': False, 'error': 'Bu video DRM/telif korumalıdır (Widevine/FairPlay).'}
+
+    # 2. Başlık ve Thumbnail Ayıklama
+    title = ''
+    thumbnail = ''
+    og_title_m = re.search(r'<meta[^>]+(?:property|name)=["\']og:title["\'][^>]+content=["\'](.*?)["\']', raw_html, re.I)
+    if not og_title_m:
+        og_title_m = re.search(r'<meta[^>]+content=["\'](.*?)["\'][^>]+(?:property|name)=["\']og:title["\']', raw_html, re.I)
+    if og_title_m:
+        title = html.unescape(og_title_m.group(1).strip())
+    else:
+        t_m = re.search(r'<title[^>]*>(.*?)</title>', raw_html, re.I | re.DOTALL)
+        if t_m:
+            title = html.unescape(t_m.group(1).strip())
+
+    og_img_m = re.search(r'<meta[^>]+(?:property|name)=["\'](?:og:image|twitter:image)["\'][^>]+content=["\'](.*?)["\']', raw_html, re.I)
+    if not og_img_m:
+        og_img_m = re.search(r'<meta[^>]+content=["\'](.*?)["\'][^>]+(?:property|name)=["\'](?:og:image|twitter:image)["\']', raw_html, re.I)
+    if og_img_m:
+        thumbnail = urljoin(page_url, html.unescape(og_img_m.group(1).strip()))
+
+    candidate_streams = []
+
+    def _normalize_and_add(raw_src):
+        if not raw_src or not isinstance(raw_src, str):
+            return
+        cleaned = raw_src.replace(r'\/', '/').replace(r'\u002F', '/').replace(r'\u0026', '&').replace('&amp;', '&').strip('\'" \t\r\n')
+        abs_url = urljoin(page_url, cleaned)
+        if not is_safe_url(abs_url):
+            return
+        if AD_PATTERNS.search(abs_url):
+            return
+        lower_cand = abs_url.lower()
+        cand_path = urlparse(lower_cand).path
+        is_m3u8 = cand_path.endswith('.m3u8') or '.m3u8?' in lower_cand
+        is_mp4 = cand_path.endswith('.mp4') or '.mp4?' in lower_cand or cand_path.endswith('.webm') or '.webm?' in lower_cand
+        if is_m3u8 or is_mp4:
+            stype = 'm3u8' if is_m3u8 else 'mp4'
+            if not any(c['url'] == abs_url for c in candidate_streams):
+                candidate_streams.append({'url': abs_url, 'type': stype})
+
+    # a) HTML5 video/source etiketleri
+    for m in re.finditer(r'<(?:video|source)\b[^>]*(?:src|data-src|data-video)=["\'](.*?)["\']', raw_html, re.I):
+        _normalize_and_add(m.group(1))
+
+    # b) Meta video etiketleri
+    for m in re.finditer(r'<meta[^>]+(?:property|name)=["\'](?:og:video|og:video:url|og:video:secure_url|twitter:player:stream)["\'][^>]+content=["\'](.*?)["\']', raw_html, re.I):
+        _normalize_and_add(m.group(1))
+    for m in re.finditer(r'<meta[^>]+content=["\'](.*?)["\'][^>]+(?:property|name)=["\'](?:og:video|og:video:url|og:video:secure_url|twitter:player:stream)["\']', raw_html, re.I):
+        _normalize_and_add(m.group(1))
+
+    # c) Schema.org LD+JSON
+    for script_match in re.finditer(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', raw_html, re.I | re.DOTALL):
+        try:
+            ld_data = json.loads(script_match.group(1).strip())
+            items = ld_data if isinstance(ld_data, list) else [ld_data]
+            for item in items:
+                if isinstance(item, dict):
+                    if item.get('@type') == 'VideoObject' or 'VideoObject' in str(item.get('@type')):
+                        if item.get('contentUrl'):
+                            _normalize_and_add(item['contentUrl'])
+                        if item.get('embedUrl') and ('.m3u8' in item['embedUrl'] or '.mp4' in item['embedUrl']):
+                            _normalize_and_add(item['embedUrl'])
+                    if '@graph' in item and isinstance(item['@graph'], list):
+                        for g in item['@graph']:
+                            if isinstance(g, dict) and g.get('@type') == 'VideoObject':
+                                if g.get('contentUrl'):
+                                    _normalize_and_add(g['contentUrl'])
+        except Exception:
+            pass
+
+    # d) Inline JS Configs (JWPlayer, VideoJS, Plyr ve genel akış değişkenleri)
+    js_patterns = [
+        r'(?:file|source|src)\s*:\s*["\'](https?:[^\s"\'<>]+\.(?:m3u8|mp4|webm)[^\s"\'<>]*)["\']',
+        r'(?:file|source|src)\s*:\s*["\'](/[^\s"\'<>]+\.(?:m3u8|mp4|webm)[^\s"\'<>]*)["\']',
+        r'sources\s*:\s*\[([^\]]+)\]',
+        r'["\'](https?:[^\s"\'<>]+\.(?:m3u8|mp4|webm)(?:\?[^\s"\'<>]*)?)["\']',
+        r'["\'](/[^\s"\'<>]+\.(?:m3u8|mp4|webm)(?:\?[^\s"\'<>]*)?)["\']'
+    ]
+    for pattern in js_patterns:
+        for m in re.finditer(pattern, raw_html, re.I):
+            matched = m.group(1)
+            if 'sources' in pattern:
+                for sub_m in re.finditer(r'["\'](https?:[^\s"\'<>]+\.(?:m3u8|mp4|webm)[^\s"\'<>]*)["\']', matched, re.I):
+                    _normalize_and_add(sub_m.group(1))
+                for sub_m in re.finditer(r'["\'](/[^\s"\'<>]+\.(?:m3u8|mp4|webm)[^\s"\'<>]*)["\']', matched, re.I):
+                    _normalize_and_add(sub_m.group(1))
+            else:
+                _normalize_and_add(matched)
+
+    # e) Dean Edwards JS Blokları
+    for script_match in re.finditer(r'<script\b[^>]*>(.*?)</script>', raw_html, re.I | re.DOTALL):
+        script_body = script_match.group(1)
+        if 'eval(function(p,a,c,k' in script_body or 'p,a,c,k,e' in script_body:
+            unpacked = unpack_dean_edwards(script_body)
+            if unpacked != script_body:
+                for m in re.finditer(r'["\'](https?:[^\s"\'<>]+\.(?:m3u8|mp4|webm)[^\s"\'<>]*)["\']', unpacked, re.I):
+                    _normalize_and_add(m.group(1))
+                for m in re.finditer(r'["\'](/[^\s"\'<>]+\.(?:m3u8|mp4|webm)[^\s"\'<>]*)["\']', unpacked, re.I):
+                    _normalize_and_add(m.group(1))
+
+    # Adaylardan birini seç (Öncelik: .m3u8 > .mp4)
+    if candidate_streams:
+        chosen = next((c for c in candidate_streams if c['type'] == 'm3u8'), candidate_streams[0])
+        return {
+            'found': True,
+            'title': title or 'Web Video Akışı',
+            'thumbnail': thumbnail,
+            'direct_link': chosen['url'],
+            'stream_type': chosen['type'],
+            'referer': page_url,
+            'headers': {
+                'User-Agent': req_headers['User-Agent'],
+                'Referer': page_url
+            }
+        }
+
+    # 3. İkincil Aşama: İframe İncelemesi (yalnızca depth == 0 ise)
+    if depth == 0:
+        iframe_srcs = re.findall(r'<iframe\b[^>]*src=["\'](.*?)["\']', raw_html, re.I)
+        valid_iframes = []
+        for src in iframe_srcs:
+            src = src.strip()
+            if not src or src.startswith('javascript:') or src.startswith('about:'):
+                continue
+            abs_iframe = urljoin(page_url, src)
+            if not is_safe_url(abs_iframe):
+                continue
+            if AD_PATTERNS.search(abs_iframe):
+                continue
+            lower_iframe = abs_iframe.lower()
+            if any(ign in lower_iframe for ign in ['google.', 'doubleclick.', 'facebook.com', 'twitter.com', 'disqus.com', 'recaptcha']):
+                continue
+            if abs_iframe not in valid_iframes:
+                valid_iframes.append(abs_iframe)
+
+        # En fazla ilk 2 geçerli video iframe'ini dene
+        for iframe_url in valid_iframes[:2]:
+            logger.info(f"Sniffer cascading to iframe (depth=1): {iframe_url}")
+            sub_res = sniff_video_stream(iframe_url, depth=1)
+            if sub_res.get('found'):
+                return {
+                    'found': True,
+                    'title': title or sub_res.get('title') or 'Web Video Akışı',
+                    'thumbnail': thumbnail or sub_res.get('thumbnail') or '',
+                    'direct_link': sub_res['direct_link'],
+                    'stream_type': sub_res['stream_type'],
+                    'referer': iframe_url,
+                    'headers': sub_res.get('headers') or {
+                        'User-Agent': req_headers['User-Agent'],
+                        'Referer': iframe_url
+                    }
+                }
+            elif sub_res.get('error') and 'DRM' in sub_res.get('error', ''):
+                return sub_res
+
+    return {'found': False, 'error': 'Video akışı tespit edilemedi.'}
+
+
 def get_video_info(url, lang='tr', mode=None):
     """Video bilgilerini alır, maksimum kaliteyi ve YouTube video/playlist ikilemini tespit eder"""
     if not url:
@@ -695,6 +1334,28 @@ def get_video_info(url, lang='tr', mode=None):
 
     if 'sxyprn.com' in lower_url:
         return get_custom_stream_info(clean_url)
+
+    # Kademeli Video Sniffer: Yerel yt-dlp extractor'ı olmayan siteleri tara
+    if not has_native_extractor(clean_url):
+        logger.info(f"Checking video sniffer for non-native URL: {clean_url}")
+        sniff_res = sniff_video_stream(clean_url)
+        if sniff_res.get('found'):
+            set_to_sniff_cache(clean_url, sniff_res)
+            return {
+                'title': sniff_res.get('title') or 'Web Video Akışı',
+                'thumbnail': sniff_res.get('thumbnail') or '',
+                'duration': 0,
+                'uploader': 'Web Akışı',
+                'direct_link': sniff_res['direct_link'],
+                'stream_type': sniff_res['stream_type'],
+                'is_sniffed': True,
+                'max_quality': 'best',
+                'available_qualities': [],
+                'extension': 'mp4',
+                'ext': 'mp4'
+            }
+        elif sniff_res.get('error') and 'DRM' in sniff_res.get('error', ''):
+            return {'error': sniff_res['error']}
 
     yt_details = parse_youtube_url_details(url)
 
@@ -859,6 +1520,42 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
     if 'sxyprn.com' in lower_url:
         return download_custom_stream(download_id, clean_target_url, format_type, file_format, quality)
 
+    # Sniffer ve Doğrudan Akış Kontrolü
+    sniff_info = get_from_sniff_cache(clean_target_url) or sniff_cache.get(clean_target_url)
+    is_direct_stream_url = any(clean_target_url.split('?')[0].lower().endswith(ext) for ext in ['.mp4', '.m3u8', '.webm'])
+
+    if not sniff_info and (is_direct_stream_url or not has_native_extractor(clean_target_url)):
+        if is_direct_stream_url:
+            stype = 'm3u8' if '.m3u8' in clean_target_url.lower() else 'mp4'
+            sniff_info = {
+                'found': True,
+                'title': 'video',
+                'direct_link': clean_target_url,
+                'stream_type': stype,
+                'headers': {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+                }
+            }
+        else:
+            res = sniff_video_stream(clean_target_url)
+            if res.get('found'):
+                sniff_info = res
+                set_to_sniff_cache(clean_target_url, res)
+
+    if sniff_info and sniff_info.get('found'):
+        stream_type = sniff_info.get('stream_type')
+        direct_link = sniff_info.get('direct_link')
+        title = sniff_info.get('title') or 'video'
+        sniff_headers = sniff_info.get('headers') or {}
+
+        if stream_type == 'mp4':
+            filename = f"{download_id}.mp4"
+            logger.info(f"Direct stream download initiated via sniffer for {download_id}: {direct_link}")
+            return download_direct_stream(download_id, direct_link, filename, title, headers=sniff_headers)
+        elif stream_type == 'm3u8':
+            logger.info(f"M3U8 HLS stream forwarded to yt-dlp via sniffer for {download_id}: {direct_link}")
+            clean_target_url = direct_link
+
     # Geçici dosya oluştur
     temp_dir = tempfile.gettempdir()
     temp_file = os.path.join(temp_dir, f"{download_id}.tmp")
@@ -990,7 +1687,10 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
                     ydl_opts['postprocessor_args'] = {
                         'Merger': ['-c:v', 'copy', '-c:a', 'aac', '-b:a', audio_bitrate],
                     }
-        
+
+        if sniff_info and sniff_info.get('headers'):
+            ydl_opts['http_headers'] = sniff_info['headers']
+
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(clean_target_url, download=True)
             filename = ydl.prepare_filename(info)
