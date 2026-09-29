@@ -3,107 +3,119 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>⚡ MediaHub · Evrensel Medya & YouTube İndirici</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+    <title>MediaHub · Minimalist Medya & Video İndirici</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='7 10 12 15 17 10'/><line x1='12' x2='12' y1='15' y2='3'/></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
     <style>
         :root {
-            /* Açık Tema */
-            --bg-gradient: linear-gradient(135deg, #4f46e5 0%, #7c3aed 45%, #9333ea 100%);
-            --bg-card: rgba(255, 255, 255, 0.94);
-            --bg-card-subtle: #f8fafc;
-            --bg-card-glass: rgba(255, 255, 255, 0.75);
+            /* Açık Tema - Cobalt & Clean Minimal */
+            --bg-page: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-card-subtle: #f1f5f9;
+            --bg-card-muted: #e2e8f0;
             --bg-input: #ffffff;
             --text-main: #0f172a;
             --text-muted: #64748b;
+            --text-subtle: #94a3b8;
             --text-inverse: #ffffff;
             --border-color: #e2e8f0;
-            --border-glass: rgba(255, 255, 255, 0.25);
-            --border-focus: #6366f1;
-            --accent-primary: #6366f1;
-            --accent-hover: #4f46e5;
-            --accent-yt: #ef4444;
-            --accent-audio: #ec4899;
+            --border-subtle: #cbd5e1;
+            --border-focus: #2563eb;
+            --accent-primary: #2563eb;
+            --accent-hover: #1d4ed8;
+            --accent-subtle: rgba(37, 99, 235, 0.08);
+            --accent-yt: #dc2626;
+            --accent-audio: #0284c7;
             --success-color: #10b981;
             --success-bg: #ecfdf5;
             --error-color: #ef4444;
             --error-bg: #fef2f2;
             --warning-color: #f59e0b;
-            --shadow-card: 0 20px 45px -10px rgba(0, 0, 0, 0.18), 0 10px 20px -5px rgba(0, 0, 0, 0.08);
-            --shadow-subtle: 0 4px 6px -1px rgba(0, 0, 0, 0.06);
-            --shadow-glow: 0 0 24px rgba(99, 102, 241, 0.35);
-            --pill-bg: #eef2ff;
-            --pill-text: #4338ca;
-            --radius-xl: 22px;
-            --radius-lg: 16px;
-            --radius-md: 12px;
-            --radius-sm: 8px;
+            --shadow-card: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+            --shadow-subtle: 0 1px 3px 0 rgba(15, 23, 42, 0.06);
+            --pill-bg: #f1f5f9;
+            --pill-text: #334155;
+            --radius-xl: 16px;
+            --radius-lg: 12px;
+            --radius-md: 8px;
+            --radius-sm: 6px;
         }
 
         [data-theme="dark"] {
-            /* Koyu Tema */
-            --bg-gradient: linear-gradient(135deg, #090d16 0%, #111827 45%, #1e1b4b 100%);
-            --bg-card: rgba(30, 41, 59, 0.94);
-            --bg-card-subtle: #0f172a;
-            --bg-card-glass: rgba(30, 41, 59, 0.8);
-            --bg-input: #0f172a;
+            /* Koyu Tema - Cobalt / Linear Mat Derinlik */
+            --bg-page: #090a0f;
+            --bg-card: #111319;
+            --bg-card-subtle: #161922;
+            --bg-card-muted: #1e2230;
+            --bg-input: #0e1017;
             --text-main: #f8fafc;
             --text-muted: #94a3b8;
+            --text-subtle: #64748b;
             --text-inverse: #ffffff;
-            --border-color: #334155;
-            --border-glass: rgba(255, 255, 255, 0.12);
-            --border-focus: #818cf8;
-            --accent-primary: #818cf8;
-            --accent-hover: #6366f1;
-            --accent-yt: #f87171;
-            --accent-audio: #f472b6;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --border-subtle: rgba(255, 255, 255, 0.14);
+            --border-focus: #3b82f6;
+            --accent-primary: #3b82f6;
+            --accent-hover: #2563eb;
+            --accent-subtle: rgba(59, 130, 246, 0.12);
+            --accent-yt: #ef4444;
+            --accent-audio: #38bdf8;
             --success-color: #34d399;
-            --success-bg: #064e3b;
+            --success-bg: rgba(16, 185, 129, 0.12);
             --error-color: #f87171;
-            --error-bg: #450a0a;
+            --error-bg: rgba(239, 68, 68, 0.12);
             --warning-color: #fbbf24;
-            --shadow-card: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
-            --shadow-subtle: 0 4px 6px -1px rgba(0, 0, 0, 0.35);
-            --shadow-glow: 0 0 28px rgba(129, 140, 248, 0.3);
-            --pill-bg: #312e81;
-            --pill-text: #c7d2fe;
+            --shadow-card: 0 10px 30px -5px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
+            --shadow-subtle: 0 2px 4px 0 rgba(0, 0, 0, 0.3);
+            --pill-bg: #1a1e29;
+            --pill-text: #cbd5e1;
         }
 
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             -webkit-font-smoothing: antialiased;
+        }
+
+        h1, h2, h3, h4, .brand {
+            font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            letter-spacing: -0.025em;
+        }
+
+        .tabular-nums, .badge, .dl-meta-row, .quality-selected-label, .playlist-item-duration {
+            font-variant-numeric: tabular-nums;
         }
 
         body {
             min-height: 100vh;
-            background: var(--bg-gradient);
+            background: var(--bg-page);
             color: var(--text-main);
             padding: 24px 16px 80px;
-            transition: background 0.3s ease, color 0.3s ease;
+            transition: background 0.25s ease, color 0.25s ease;
         }
 
         .container {
-            max-width: 1040px;
+            max-width: 980px;
             margin: 0 auto;
         }
 
         /* ==========================================================================
-           Üst Navbar / Sekme Çubuğu
+           Üst Navbar
            ========================================================================== */
         .navbar {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 12px 20px;
-            background: rgba(255, 255, 255, 0.12);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid var(--border-glass);
+            padding: 10px 18px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
             border-radius: var(--radius-xl);
-            margin-bottom: 28px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+            margin-bottom: 32px;
+            box-shadow: var(--shadow-subtle);
             gap: 16px;
         }
 
@@ -112,62 +124,64 @@
             align-items: center;
             gap: 10px;
             text-decoration: none;
-            color: var(--text-inverse);
-            font-weight: 800;
-            font-size: 1.25rem;
-            letter-spacing: -0.02em;
+            color: var(--text-main);
+            font-weight: 700;
+            font-size: 1.15rem;
             cursor: pointer;
             user-select: none;
         }
 
-        .brand-icon {
-            font-size: 1.5rem;
-            filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25));
+        .brand-svg {
+            color: var(--accent-primary);
         }
 
         /* Ana Sekme Butonları */
         .nav-tabs {
             display: flex;
             align-items: center;
-            gap: 8px;
-            background: rgba(0, 0, 0, 0.18);
-            padding: 5px;
+            gap: 4px;
+            background: var(--bg-card-subtle);
+            padding: 4px;
             border-radius: 999px;
-            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-color);
         }
 
         .nav-tab-btn {
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            padding: 9px 18px;
+            padding: 8px 16px;
             border-radius: 999px;
-            border: none;
+            border: 1px solid transparent;
             background: transparent;
-            color: rgba(255, 255, 255, 0.85);
-            font-size: 0.92rem;
+            color: var(--text-muted);
+            font-size: 0.88rem;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: all 0.2s ease;
             position: relative;
             white-space: nowrap;
         }
 
         .nav-tab-btn:hover {
-            color: #ffffff;
-            background: rgba(255, 255, 255, 0.12);
+            color: var(--text-main);
         }
 
         .nav-tab-btn.active {
-            background: rgba(255, 255, 255, 0.95);
-            color: #1e1b4b;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-            font-weight: 700;
+            background: var(--bg-card);
+            color: var(--text-main);
+            border-color: var(--border-color);
+            box-shadow: var(--shadow-subtle);
+            font-weight: 600;
         }
 
-        [data-theme="dark"] .nav-tab-btn.active {
-            background: #ffffff;
-            color: #0f172a;
+        .nav-tab-btn .nav-svg {
+            color: var(--text-muted);
+            transition: color 0.2s ease;
+        }
+
+        .nav-tab-btn.active .nav-svg {
+            color: var(--accent-primary);
         }
 
         /* Canlı Sayaç Rozeti */
@@ -175,73 +189,71 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-width: 20px;
-            height: 20px;
-            padding: 0 6px;
-            font-size: 0.72rem;
-            font-weight: 800;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            font-size: 0.7rem;
+            font-weight: 700;
             border-radius: 999px;
-            background: linear-gradient(135deg, #ef4444 0%, #ec4899 100%);
+            background: var(--accent-primary);
             color: #ffffff;
-            transition: all 0.25s ease;
-            box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);
+            transition: all 0.2s ease;
         }
 
         .badge.badge-zero {
-            background: rgba(255, 255, 255, 0.22);
-            color: var(--text-inverse);
-            box-shadow: none;
+            background: var(--border-color);
+            color: var(--text-muted);
             opacity: 0.8;
         }
 
         .nav-tab-btn.active .badge.badge-zero {
-            background: rgba(0, 0, 0, 0.15);
-            color: #1e1b4b;
+            background: var(--bg-card-subtle);
+            color: var(--text-muted);
         }
 
         .badge.pulse {
-            animation: badgePulse 1.8s infinite;
+            animation: badgePulse 2s infinite;
         }
 
         @keyframes badgePulse {
-            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
-            70% { transform: scale(1.12); box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
-            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
         }
 
         .nav-actions {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
         }
 
         .icon-btn {
-            width: 42px;
-            height: 42px;
-            border-radius: 50%;
-            border: 1px solid var(--border-glass);
-            background: rgba(255, 255, 255, 0.15);
-            color: var(--text-inverse);
-            font-size: 1.15rem;
+            width: 36px;
+            height: 36px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+            background: var(--bg-card-subtle);
+            color: var(--text-muted);
+            font-size: 0.95rem;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            transition: all 0.25s ease;
+            transition: all 0.2s ease;
         }
 
         .icon-btn:hover {
-            background: rgba(255, 255, 255, 0.3);
-            transform: scale(1.08);
+            background: var(--bg-card-muted);
+            color: var(--text-main);
+            border-color: var(--border-subtle);
         }
 
         .lang-btn {
-            font-size: 0.82rem;
+            font-size: 0.78rem;
             font-weight: 700;
             width: auto;
-            padding: 0 12px;
-            border-radius: 999px;
-            letter-spacing: 0.05em;
+            padding: 0 10px;
+            letter-spacing: 0.04em;
         }
 
         /* ==========================================================================
@@ -249,74 +261,41 @@
            ========================================================================== */
         .hero {
             text-align: center;
-            color: var(--text-inverse);
-            margin-bottom: 26px;
+            margin-bottom: 30px;
         }
 
         .hero h1 {
-            font-size: 2.25rem;
+            font-size: 2.1rem;
             font-weight: 800;
             margin-bottom: 8px;
-            letter-spacing: -0.03em;
-            text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+            color: var(--text-main);
+            line-height: 1.25;
         }
 
         .hero p {
-            font-size: 1.02rem;
-            opacity: 0.92;
-            max-width: 660px;
-            margin: 0 auto 18px;
+            font-size: 0.96rem;
+            color: var(--text-muted);
+            max-width: 600px;
+            margin: 0 auto;
             line-height: 1.5;
         }
 
-        /* Desteklenen Platform Hapları */
-        .platform-badges {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 8px;
-            margin-bottom: 22px;
-        }
-
-        .platform-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 6px 14px;
-            background: rgba(255, 255, 255, 0.16);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            border-radius: 999px;
-            font-size: 0.82rem;
-            color: #ffffff;
-            font-weight: 600;
-            transition: all 0.2s ease;
-            user-select: none;
-        }
-
-        .platform-pill:hover {
-            background: rgba(255, 255, 255, 0.28);
-            transform: translateY(-2px);
-        }
-
         /* ==========================================================================
-           Ana Cam Kart ve Sekme İçerikleri
+           Ana Kart ve Sekme İçerikleri
            ========================================================================== */
         .main-card {
             background: var(--bg-card);
             border-radius: var(--radius-xl);
-            padding: 34px 30px;
+            padding: 30px 28px;
             box-shadow: var(--shadow-card);
             border: 1px solid var(--border-color);
             margin-bottom: 28px;
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            transition: all 0.3s ease;
+            transition: border-color 0.25s ease;
         }
 
         .view-section {
             display: none;
-            animation: fadeIn 0.3s ease;
+            animation: fadeIn 0.25s ease;
         }
 
         .view-section.active {
@@ -324,7 +303,7 @@
         }
 
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(6px); }
+            from { opacity: 0; transform: translateY(4px); }
             to { opacity: 1; transform: translateY(0); }
         }
 
@@ -335,8 +314,8 @@
             position: relative;
             display: flex;
             flex-direction: column;
-            gap: 12px;
-            margin-bottom: 20px;
+            gap: 10px;
+            margin-bottom: 12px;
         }
 
         .input-wrapper {
@@ -347,113 +326,157 @@
 
         .input-icon {
             position: absolute;
-            left: 18px;
-            font-size: 1.25rem;
-            color: var(--text-muted);
+            left: 16px;
+            display: flex;
+            align-items: center;
+            color: var(--text-subtle);
             pointer-events: none;
         }
 
         .url-input {
             width: 100%;
-            padding: 16px 20px 16px 52px;
-            font-size: 1.02rem;
+            padding: 14px 18px 14px 46px;
+            font-size: 0.96rem;
             border-radius: var(--radius-md);
-            border: 2px solid var(--border-color);
+            border: 1px solid var(--border-color);
             background: var(--bg-input);
             color: var(--text-main);
             outline: none;
-            transition: all 0.25s ease;
+            transition: all 0.2s ease;
         }
 
         .url-input:focus {
             border-color: var(--border-focus);
-            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.16);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
         }
 
         .url-input::placeholder {
-            color: var(--text-muted);
+            color: var(--text-subtle);
             opacity: 0.8;
         }
 
         .action-row {
             display: flex;
-            gap: 12px;
+            gap: 10px;
             align-items: center;
         }
 
         .btn-analyze {
             flex: 1;
-            padding: 15px 28px;
-            font-size: 1.02rem;
-            font-weight: 700;
-            border: none;
+            padding: 13px 24px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: var(--radius-md);
-            background: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
+            background: var(--accent-primary);
             color: #ffffff;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 10px;
-            transition: all 0.25s ease;
-            box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+            gap: 8px;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-subtle);
         }
 
         .btn-analyze:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 24px rgba(99, 102, 241, 0.45);
-            background: linear-gradient(135deg, #4f46e5 0%, #6d28d9 100%);
+            background: var(--accent-hover);
+            transform: translateY(-1px);
         }
 
         .btn-analyze:disabled {
-            opacity: 0.65;
+            opacity: 0.6;
             cursor: not-allowed;
             transform: none;
         }
 
         .btn-paste {
-            padding: 15px 20px;
+            padding: 13px 18px;
             background: var(--bg-card-subtle);
-            border: 2px solid var(--border-color);
+            border: 1px solid var(--border-color);
             border-radius: var(--radius-md);
             color: var(--text-main);
             font-weight: 600;
-            font-size: 0.95rem;
+            font-size: 0.92rem;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 8px;
             transition: all 0.2s ease;
             white-space: nowrap;
         }
 
         .btn-paste:hover {
-            background: var(--pill-bg);
-            color: var(--pill-text);
-            border-color: var(--border-focus);
+            background: var(--bg-card-muted);
+            border-color: var(--border-subtle);
+        }
+
+        /* Minimal Platform Fısıltısı */
+        .platform-hints {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 2px 8px;
+            font-size: 0.78rem;
+            color: var(--text-subtle);
+            user-select: none;
+        }
+
+        .platform-hint-label {
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .platform-hint-tag {
+            color: var(--text-muted);
+            transition: color 0.15s ease;
+        }
+
+        .platform-hint-tag:hover {
+            color: var(--accent-primary);
+        }
+
+        .hint-dot {
+            opacity: 0.4;
+        }
+
+        .platform-detected-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-left: auto;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: var(--accent-subtle);
+            color: var(--accent-primary);
+            font-weight: 600;
+            font-size: 0.74rem;
+            border: 1px solid rgba(37, 99, 235, 0.2);
+            animation: fadeIn 0.2s ease;
         }
 
         /* Uyarı ve Yükleme Kutuları */
         .alert {
             display: none;
-            padding: 14px 18px;
+            padding: 12px 16px;
             border-radius: var(--radius-md);
-            font-size: 0.95rem;
+            font-size: 0.9rem;
             font-weight: 500;
-            margin-top: 14px;
+            margin-top: 12px;
             line-height: 1.5;
-            animation: slideDown 0.3s ease;
+            animation: slideDown 0.25s ease;
         }
 
         .alert-error {
             background: var(--error-bg);
             color: var(--error-color);
-            border: 1px solid rgba(239, 68, 68, 0.25);
+            border: 1px solid rgba(239, 68, 68, 0.2);
         }
 
         .alert-loading {
             background: var(--bg-card-subtle);
-            color: var(--accent-primary);
+            color: var(--text-muted);
             border: 1px solid var(--border-color);
             display: flex;
             align-items: center;
@@ -461,9 +484,9 @@
         }
 
         .spinner {
-            width: 20px;
-            height: 20px;
-            border: 3px solid rgba(99, 102, 241, 0.2);
+            width: 18px;
+            height: 18px;
+            border: 2px solid var(--border-color);
             border-top-color: var(--accent-primary);
             border-radius: 50%;
             animation: spin 0.8s linear infinite;
@@ -474,7 +497,7 @@
         }
 
         @keyframes slideDown {
-            from { opacity: 0; transform: translateY(-8px); }
+            from { opacity: 0; transform: translateY(-6px); }
             to { opacity: 1; transform: translateY(0); }
         }
 
@@ -483,19 +506,19 @@
            ========================================================================== */
         .result-card {
             display: none;
-            margin-top: 24px;
-            padding: 24px;
+            margin-top: 20px;
+            padding: 20px;
             background: var(--bg-card-subtle);
             border-radius: var(--radius-lg);
             border: 1px solid var(--border-color);
-            animation: slideDown 0.35s ease;
+            animation: slideDown 0.3s ease;
         }
 
         .result-card-body {
             display: grid;
-            grid-template-columns: 240px 1fr;
-            gap: 22px;
-            margin-bottom: 22px;
+            grid-template-columns: 220px 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
             align-items: center;
         }
 
@@ -505,8 +528,8 @@
             padding-top: 56.25%;
             border-radius: var(--radius-md);
             overflow: hidden;
-            background: #000;
-            box-shadow: var(--shadow-subtle);
+            background: var(--bg-card-muted);
+            border: 1px solid var(--border-color);
         }
 
         .thumb-img {
@@ -522,15 +545,15 @@
             display: flex;
             flex-direction: column;
             justify-content: center;
-            gap: 10px;
+            gap: 8px;
             min-width: 0;
         }
 
         .result-title {
-            font-size: 1.25rem;
+            font-size: 1.15rem;
             font-weight: 700;
             color: var(--text-main);
-            line-height: 1.4;
+            line-height: 1.35;
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
@@ -542,33 +565,34 @@
             flex-wrap: wrap;
             align-items: center;
             gap: 8px;
-            margin-top: 4px;
+            margin-top: 2px;
         }
 
         .badge-pill {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 5px 12px;
+            gap: 4px;
+            padding: 4px 10px;
             border-radius: 999px;
-            font-size: 0.82rem;
+            font-size: 0.78rem;
             font-weight: 600;
-            background: var(--pill-bg);
-            color: var(--pill-text);
+            background: var(--bg-card);
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
         }
 
         .badge-platform {
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.15) 0%, rgba(124, 58, 237, 0.15) 100%);
+            background: var(--accent-subtle);
             color: var(--accent-primary);
-            border: 1px solid rgba(99, 102, 241, 0.25);
+            border-color: rgba(37, 99, 235, 0.25);
         }
 
         /* İndirme Butonları Grid */
         .download-actions-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 14px;
-            padding-top: 18px;
+            gap: 12px;
+            padding-top: 16px;
             border-top: 1px solid var(--border-color);
         }
 
@@ -577,86 +601,180 @@
         }
 
         .btn-download-opt {
-            padding: 16px 20px;
-            border: none;
+            padding: 14px 18px;
+            border: 1px solid transparent;
             border-radius: var(--radius-md);
-            font-size: 1.02rem;
-            font-weight: 700;
+            font-size: 0.95rem;
+            font-weight: 600;
             cursor: pointer;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 6px;
-            transition: all 0.25s ease;
+            gap: 4px;
+            transition: all 0.2s ease;
             text-align: center;
             position: relative;
         }
 
+        .btn-main-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+        }
+
         .btn-download-video {
-            background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+            background: var(--accent-primary);
             color: #ffffff;
-            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+            border-color: rgba(255, 255, 255, 0.1);
         }
 
         .btn-download-video:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45);
+            background: var(--accent-hover);
+            transform: translateY(-1px);
         }
 
         .btn-download-audio {
-            background: linear-gradient(135deg, #db2777 0%, #9333ea 100%);
-            color: #ffffff;
-            box-shadow: 0 4px 14px rgba(219, 39, 119, 0.35);
+            background: var(--bg-card);
+            color: var(--text-main);
+            border-color: var(--border-subtle);
         }
 
         .btn-download-audio:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 22px rgba(219, 39, 119, 0.45);
+            border-color: var(--accent-primary);
+            color: var(--accent-primary);
+            transform: translateY(-1px);
         }
 
         .btn-download-file {
-            background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+            background: var(--accent-primary);
             color: #ffffff;
-            box-shadow: 0 4px 14px rgba(217, 119, 6, 0.35);
         }
 
         .btn-download-file:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 22px rgba(217, 119, 6, 0.45);
+            background: var(--accent-hover);
+            transform: translateY(-1px);
         }
 
         .btn-subtext {
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             font-weight: 500;
-            opacity: 0.9;
+            opacity: 0.85;
         }
 
         /* ==========================================================================
-           Sekme 2: YouTube Modu (Alt Modlar)
+           Kalite Seçenekleri (Clean Engineered UI)
+           ========================================================================== */
+        .quality-selector-container {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 14px 16px;
+            margin-top: 14px;
+            margin-bottom: 14px;
+        }
+
+        .quality-section-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .quality-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .quality-header-title {
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .quality-selected-label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--accent-primary);
+            background: var(--accent-subtle);
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(37, 99, 235, 0.2);
+        }
+
+        .quality-pills-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        @media (max-width: 640px) {
+            .quality-pills-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .quality-pill-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            background: var(--bg-card-subtle);
+            color: var(--text-muted);
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-align: center;
+        }
+
+        .quality-pill-btn:hover {
+            border-color: var(--border-subtle);
+            color: var(--text-main);
+        }
+
+        .quality-pill-btn.active {
+            border-color: var(--accent-primary);
+            background: var(--accent-subtle);
+            color: var(--accent-primary);
+            font-weight: 600;
+        }
+
+        .quality-preset-group {
+            margin-bottom: 14px;
+        }
+
+        /* ==========================================================================
+           Sekme 2: YouTube Modu
            ========================================================================== */
         .submode-switch {
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
-            margin-bottom: 24px;
+            gap: 6px;
+            margin-bottom: 22px;
             background: var(--bg-card-subtle);
-            padding: 6px;
+            padding: 4px;
             border-radius: 999px;
             border: 1px solid var(--border-color);
         }
 
         .submode-btn {
             flex: 1;
-            padding: 10px 16px;
+            padding: 8px 14px;
             border-radius: 999px;
-            border: none;
+            border: 1px solid transparent;
             background: transparent;
             color: var(--text-muted);
-            font-size: 0.92rem;
+            font-size: 0.88rem;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: all 0.18s ease;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -669,10 +787,9 @@
 
         .submode-btn.active {
             background: var(--bg-card);
-            color: var(--accent-yt);
+            color: var(--text-main);
             box-shadow: var(--shadow-subtle);
-            font-weight: 700;
-            border: 1px solid var(--border-color);
+            border-color: var(--border-color);
         }
 
         .yt-section {
@@ -684,10 +801,10 @@
             animation: fadeIn 0.25s ease;
         }
 
-        /* YouTube Format Seçenek Paneli */
+        /* YouTube Format Seçim Paneli */
         .yt-format-selector {
-            margin-top: 18px;
-            padding: 20px;
+            margin-top: 16px;
+            padding: 16px;
             background: var(--bg-card-subtle);
             border-radius: var(--radius-md);
             border: 1px solid var(--border-color);
@@ -695,55 +812,56 @@
 
         .yt-format-tabs {
             display: flex;
-            gap: 10px;
-            margin-bottom: 16px;
+            gap: 8px;
+            margin-bottom: 14px;
         }
 
         .yt-format-tab {
             flex: 1;
-            padding: 10px;
-            border: 2px solid var(--border-color);
+            padding: 9px;
+            border: 1px solid var(--border-color);
             background: var(--bg-card);
             border-radius: var(--radius-sm);
-            color: var(--text-main);
-            font-weight: 700;
+            color: var(--text-muted);
+            font-weight: 600;
+            font-size: 0.9rem;
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: all 0.15s ease;
             text-align: center;
         }
 
         .yt-format-tab.active {
-            border-color: var(--accent-yt);
-            color: var(--accent-yt);
-            background: rgba(239, 68, 68, 0.08);
+            border-color: var(--accent-primary);
+            color: var(--accent-primary);
+            background: var(--accent-subtle);
         }
 
         .format-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 14px;
-            margin-bottom: 16px;
+            gap: 12px;
+            margin-bottom: 14px;
         }
 
         .form-group {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 5px;
         }
 
         .form-group label {
-            font-size: 0.85rem;
+            font-size: 0.82rem;
             font-weight: 600;
             color: var(--text-muted);
         }
 
         .form-select {
-            padding: 12px 14px;
+            padding: 10px 12px;
             border-radius: var(--radius-sm);
-            border: 1.5px solid var(--border-color);
+            border: 1px solid var(--border-color);
             background: var(--bg-input);
             color: var(--text-main);
-            font-size: 0.95rem;
+            font-size: 0.9rem;
             outline: none;
             cursor: pointer;
         }
@@ -754,54 +872,66 @@
 
         .btn-yt-download {
             width: 100%;
-            padding: 15px;
-            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            padding: 13px;
+            background: var(--accent-primary);
             color: #ffffff;
-            border: none;
+            border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: var(--radius-md);
-            font-size: 1.05rem;
-            font-weight: 700;
+            font-size: 0.98rem;
+            font-weight: 600;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
-            box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+            box-shadow: var(--shadow-subtle);
             transition: all 0.2s ease;
         }
 
         .btn-yt-download:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 22px rgba(239, 68, 68, 0.45);
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-yt-dl-audio {
+            background: var(--bg-card);
+            color: var(--text-main);
+            border-color: var(--border-subtle);
+        }
+
+        .btn-yt-dl-audio:hover:not(:disabled) {
+            background: var(--bg-card-subtle);
+            border-color: var(--accent-primary);
+            color: var(--accent-primary);
         }
 
         /* YouTube Playlist Liste Elemanları */
         .playlist-header-box {
             display: flex;
             align-items: center;
-            gap: 16px;
-            margin-bottom: 18px;
-            padding: 16px;
-            background: var(--bg-card-subtle);
+            gap: 14px;
+            margin-bottom: 16px;
+            padding: 14px;
+            background: var(--bg-card);
             border-radius: var(--radius-md);
             border: 1px solid var(--border-color);
         }
 
         .playlist-thumb {
-            width: 80px;
-            height: 80px;
+            width: 72px;
+            height: 72px;
             border-radius: var(--radius-sm);
             object-fit: cover;
         }
 
         .playlist-info-text h3 {
-            font-size: 1.15rem;
-            margin-bottom: 4px;
+            font-size: 1.05rem;
+            margin-bottom: 2px;
             color: var(--text-main);
         }
 
         .playlist-info-text p {
-            font-size: 0.85rem;
+            font-size: 0.82rem;
             color: var(--text-muted);
         }
 
@@ -809,7 +939,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
             gap: 12px;
             flex-wrap: wrap;
         }
@@ -821,32 +951,37 @@
 
         .playlist-search-input {
             width: 100%;
-            padding: 10px 14px;
+            padding: 8px 12px;
             border-radius: var(--radius-sm);
-            border: 1.5px solid var(--border-color);
+            border: 1px solid var(--border-color);
             background: var(--bg-input);
             color: var(--text-main);
-            font-size: 0.9rem;
+            font-size: 0.88rem;
+            outline: none;
+        }
+
+        .playlist-search-input:focus {
+            border-color: var(--border-focus);
         }
 
         .playlist-items-container {
-            max-height: 420px;
+            max-height: 380px;
             overflow-y: auto;
             border: 1px solid var(--border-color);
             border-radius: var(--radius-md);
-            padding: 8px;
-            background: var(--bg-card-subtle);
+            padding: 6px;
+            background: var(--bg-card);
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 4px;
         }
 
         .playlist-item-row {
             display: flex;
             align-items: center;
-            gap: 12px;
-            padding: 10px 12px;
-            background: var(--bg-card);
+            gap: 10px;
+            padding: 8px 10px;
+            background: var(--bg-card-subtle);
             border-radius: var(--radius-sm);
             border: 1px solid var(--border-color);
             transition: all 0.15s ease;
@@ -858,8 +993,8 @@
 
         .playlist-item-title {
             flex: 1;
-            font-size: 0.92rem;
-            font-weight: 600;
+            font-size: 0.88rem;
+            font-weight: 500;
             color: var(--text-main);
             white-space: nowrap;
             overflow: hidden;
@@ -867,16 +1002,16 @@
         }
 
         .playlist-item-duration {
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             color: var(--text-muted);
         }
 
         /* YouTube Arama Grid */
         .search-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-            gap: 16px;
-            margin-top: 20px;
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            gap: 14px;
+            margin-top: 18px;
         }
 
         .search-card {
@@ -885,35 +1020,35 @@
             border-radius: var(--radius-md);
             overflow: hidden;
             cursor: pointer;
-            transition: all 0.25s ease;
+            transition: all 0.2s ease;
             display: flex;
             flex-direction: column;
         }
 
         .search-card:hover {
-            transform: translateY(-4px);
-            box-shadow: var(--shadow-card);
-            border-color: var(--accent-yt);
+            transform: translateY(-2px);
+            border-color: var(--accent-primary);
+            box-shadow: var(--shadow-subtle);
         }
 
         .search-thumb {
             width: 100%;
             aspect-ratio: 16/9;
             object-fit: cover;
-            background: #000;
+            background: var(--bg-card-muted);
         }
 
         .search-info {
-            padding: 12px;
+            padding: 10px;
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 4px;
             flex: 1;
         }
 
         .search-title {
-            font-size: 0.92rem;
-            font-weight: 700;
+            font-size: 0.88rem;
+            font-weight: 600;
             color: var(--text-main);
             line-height: 1.35;
             display: -webkit-box;
@@ -923,8 +1058,15 @@
         }
 
         .search-channel {
-            font-size: 0.8rem;
+            font-size: 0.76rem;
             color: var(--text-muted);
+        }
+
+        .search-action-hint {
+            font-size: 0.74rem;
+            color: var(--accent-primary);
+            font-weight: 600;
+            margin-top: 4px;
         }
 
         /* ==========================================================================
@@ -934,14 +1076,14 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 22px;
+            margin-bottom: 20px;
             gap: 16px;
             flex-wrap: wrap;
         }
 
         .hub-title-box h2 {
-            font-size: 1.4rem;
-            font-weight: 800;
+            font-size: 1.25rem;
+            font-weight: 700;
             color: var(--text-main);
             display: flex;
             align-items: center;
@@ -949,7 +1091,7 @@
         }
 
         .hub-title-box p {
-            font-size: 0.88rem;
+            font-size: 0.84rem;
             color: var(--text-muted);
             margin-top: 2px;
         }
@@ -957,84 +1099,94 @@
         .hub-actions {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
         }
 
         .btn-hub-clear {
-            padding: 8px 16px;
-            font-size: 0.85rem;
+            padding: 7px 14px;
+            font-size: 0.82rem;
             font-weight: 600;
             background: var(--bg-card-subtle);
             color: var(--text-muted);
             border: 1px solid var(--border-color);
-            border-radius: 999px;
+            border-radius: var(--radius-sm);
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: all 0.15s ease;
         }
 
         .btn-hub-clear:hover {
+            color: var(--text-main);
+            border-color: var(--border-subtle);
+        }
+
+        .btn-hub-clear.btn-clear-danger:hover {
             color: var(--error-color);
             border-color: var(--error-color);
         }
 
-        /* Boş Durum Tasarımı */
+        /* Boş Durum */
         .empty-hub {
             text-align: center;
-            padding: 50px 20px;
+            padding: 44px 20px;
             background: var(--bg-card-subtle);
-            border: 2px dashed var(--border-color);
+            border: 1px dashed var(--border-color);
             border-radius: var(--radius-lg);
         }
 
-        .empty-icon {
-            font-size: 3.5rem;
+        .empty-icon-wrap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-subtle);
             margin-bottom: 12px;
-            opacity: 0.8;
         }
 
         .empty-hub h3 {
-            font-size: 1.25rem;
-            font-weight: 700;
+            font-size: 1.1rem;
+            font-weight: 600;
             color: var(--text-main);
-            margin-bottom: 6px;
+            margin-bottom: 4px;
         }
 
         .empty-hub p {
-            font-size: 0.92rem;
+            font-size: 0.86rem;
             color: var(--text-muted);
-            max-width: 440px;
-            margin: 0 auto 20px;
+            max-width: 420px;
+            margin: 0 auto 16px;
         }
 
         /* İndirme Kartları */
         .download-items-list {
             display: flex;
             flex-direction: column;
-            gap: 14px;
+            gap: 12px;
         }
 
         .download-card {
             background: var(--bg-card-subtle);
-            border: 1.5px solid var(--border-color);
+            border: 1px solid var(--border-color);
             border-radius: var(--radius-lg);
-            padding: 18px 20px;
-            transition: all 0.25s ease;
+            padding: 16px 18px;
+            transition: all 0.2s ease;
             box-shadow: var(--shadow-subtle);
-            animation: fadeIn 0.3s ease;
+            animation: fadeIn 0.25s ease;
         }
 
         .download-card:hover {
-            border-color: var(--border-focus);
+            border-color: var(--border-subtle);
         }
 
         .download-card.status-completed {
-            border-color: rgba(16, 185, 129, 0.4);
-            background: var(--success-bg);
+            border-color: rgba(16, 185, 129, 0.35);
         }
 
         .download-card.status-error {
-            border-color: rgba(239, 68, 68, 0.4);
-            background: var(--error-bg);
+            border-color: rgba(239, 68, 68, 0.35);
         }
 
         .download-card-header {
@@ -1042,7 +1194,7 @@
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
         }
 
         .dl-header-left {
@@ -1053,14 +1205,20 @@
             flex: 1;
         }
 
-        .dl-platform-icon {
-            font-size: 1.35rem;
+        .dl-platform-tag {
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-card);
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
             flex-shrink: 0;
         }
 
         .dl-title {
-            font-size: 1.02rem;
-            font-weight: 700;
+            font-size: 0.95rem;
+            font-weight: 600;
             color: var(--text-main);
             white-space: nowrap;
             overflow: hidden;
@@ -1068,49 +1226,49 @@
         }
 
         .dl-status-badge {
-            padding: 4px 10px;
+            padding: 3px 8px;
             border-radius: 999px;
-            font-size: 0.76rem;
-            font-weight: 700;
+            font-size: 0.72rem;
+            font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.04em;
             flex-shrink: 0;
         }
 
         .badge-queued {
-            background: #e2e8f0;
-            color: #475569;
+            background: var(--bg-card-muted);
+            color: var(--text-muted);
         }
 
         .badge-downloading {
-            background: rgba(99, 102, 241, 0.18);
+            background: var(--accent-subtle);
             color: var(--accent-primary);
         }
 
         .badge-processing {
-            background: rgba(245, 158, 11, 0.18);
+            background: rgba(245, 158, 11, 0.12);
             color: var(--warning-color);
         }
 
         .badge-paused {
-            background: rgba(245, 158, 11, 0.22);
-            color: #b45309;
+            background: rgba(245, 158, 11, 0.14);
+            color: var(--warning-color);
         }
 
         .badge-completed {
-            background: rgba(16, 185, 129, 0.2);
+            background: var(--success-bg);
             color: var(--success-color);
         }
 
         .badge-error {
-            background: rgba(239, 68, 68, 0.2);
+            background: var(--error-bg);
             color: var(--error-color);
         }
 
         /* İlerleme Çubuğu */
         .dl-progress-bar-bg {
             width: 100%;
-            height: 9px;
+            height: 6px;
             background: var(--border-color);
             border-radius: 999px;
             overflow: hidden;
@@ -1120,13 +1278,13 @@
         .dl-progress-bar-fill {
             height: 100%;
             width: 0%;
-            background: linear-gradient(90deg, #6366f1 0%, #ec4899 100%);
+            background: var(--accent-primary);
             border-radius: 999px;
-            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: width 0.25s ease;
         }
 
         .download-card.status-completed .dl-progress-bar-fill {
-            background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+            background: var(--success-color);
         }
 
         .download-card.status-error .dl-progress-bar-fill {
@@ -1137,54 +1295,46 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             color: var(--text-muted);
-            margin-bottom: 12px;
+            margin-bottom: 10px;
         }
 
         .dl-controls-row {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             flex-wrap: wrap;
         }
 
         .btn-ctrl {
-            padding: 7px 14px;
-            font-size: 0.82rem;
-            font-weight: 700;
+            padding: 6px 12px;
+            font-size: 0.78rem;
+            font-weight: 600;
             border-radius: var(--radius-sm);
-            border: none;
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            color: var(--text-main);
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: all 0.15s ease;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
             text-decoration: none;
         }
 
-        .btn-ctrl-pause {
-            background: #f59e0b;
-            color: #ffffff;
+        .btn-ctrl:hover {
+            border-color: var(--border-subtle);
         }
 
         .btn-ctrl-pause:hover {
-            background: #d97706;
-        }
-
-        .btn-ctrl-resume {
-            background: #10b981;
-            color: #ffffff;
+            color: var(--warning-color);
+            border-color: var(--warning-color);
         }
 
         .btn-ctrl-resume:hover {
-            background: #059669;
-        }
-
-        .btn-ctrl-cancel {
-            background: var(--bg-card);
-            color: var(--text-muted);
-            border: 1px solid var(--border-color);
+            color: var(--accent-primary);
+            border-color: var(--accent-primary);
         }
 
         .btn-ctrl-cancel:hover {
@@ -1192,16 +1342,15 @@
             border-color: var(--error-color);
         }
 
-        /* Parlak Yeşil Cihaza Kaydet Butonu */
         .btn-save-device {
-            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            background: var(--success-color);
             color: #ffffff !important;
-            padding: 9px 18px;
-            font-size: 0.88rem;
-            font-weight: 800;
+            padding: 6px 14px;
+            font-size: 0.82rem;
+            font-weight: 600;
             border-radius: var(--radius-sm);
-            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
-            transition: all 0.25s ease;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transition: all 0.15s ease;
             display: inline-flex;
             align-items: center;
             gap: 6px;
@@ -1209,13 +1358,12 @@
         }
 
         .btn-save-device:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 18px rgba(16, 185, 129, 0.55);
-            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+            opacity: 0.92;
+            transform: translateY(-1px);
         }
 
         /* ==========================================================================
-           Toast Bildirim Sistemi (Sağ Alt)
+           Toast Bildirim Sistemi
            ========================================================================== */
         .toast-container {
             position: fixed;
@@ -1223,76 +1371,273 @@
             right: 24px;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 8px;
             z-index: 9999;
             pointer-events: none;
         }
 
         .toast-card {
             pointer-events: auto;
-            min-width: 300px;
-            max-width: 420px;
-            padding: 14px 18px;
-            background: rgba(15, 23, 42, 0.95);
-            color: #ffffff;
+            min-width: 280px;
+            max-width: 400px;
+            padding: 12px 16px;
+            background: var(--bg-card);
+            color: var(--text-main);
             border-radius: var(--radius-md);
-            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            backdrop-filter: blur(14px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--border-color);
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            animation: toastIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            transition: all 0.3s ease;
+            animation: toastIn 0.25s ease;
+            transition: all 0.25s ease;
         }
 
         .toast-content {
             display: flex;
             align-items: center;
-            gap: 10px;
-            font-size: 0.92rem;
-            font-weight: 600;
+            gap: 8px;
+            font-size: 0.88rem;
+            font-weight: 500;
         }
 
         .toast-action-btn {
-            padding: 6px 12px;
-            background: var(--accent-primary);
-            color: #ffffff;
-            border: none;
-            border-radius: 999px;
-            font-size: 0.8rem;
-            font-weight: 700;
+            padding: 4px 10px;
+            background: var(--accent-subtle);
+            color: var(--accent-primary);
+            border: 1px solid rgba(37, 99, 235, 0.2);
+            border-radius: var(--radius-sm);
+            font-size: 0.78rem;
+            font-weight: 600;
             cursor: pointer;
             white-space: nowrap;
-            transition: all 0.2s ease;
+            transition: all 0.15s ease;
         }
 
         .toast-action-btn:hover {
-            background: var(--accent-hover);
+            background: var(--accent-primary);
+            color: #ffffff;
         }
 
         @keyframes toastIn {
-            from { opacity: 0; transform: translateY(20px) scale(0.95); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
         }
 
         /* ==========================================================================
-           Responsive Tasarım
+           Dual Video vs Playlist Modal & Inline
            ========================================================================== */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            padding: 20px;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            max-width: 480px;
+            width: 100%;
+            padding: 24px;
+            position: relative;
+            animation: modalSlideUp 0.25s ease;
+        }
+
+        @keyframes modalSlideUp {
+            from { opacity: 0; transform: translateY(12px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .modal-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--accent-primary);
+        }
+
+        .modal-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin: 0;
+        }
+
+        .modal-close-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s;
+        }
+
+        .modal-close-btn:hover {
+            color: var(--text-main);
+        }
+
+        .modal-desc {
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            line-height: 1.5;
+            margin-bottom: 18px;
+        }
+
+        .modal-choice-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .modal-choice-btn {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 14px 16px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+            background: var(--bg-card-subtle);
+            color: var(--text-main);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-align: left;
+            width: 100%;
+        }
+
+        .modal-choice-btn:hover {
+            border-color: var(--accent-primary);
+            background: var(--accent-subtle);
+            transform: translateY(-1px);
+        }
+
+        .modal-choice-content {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .modal-choice-heading {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .modal-choice-subtext {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        /* YouTube Inline Dual Box */
+        .yt-dual-inline-box {
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 12px;
+            margin-bottom: 10px;
+            padding: 14px 16px;
+            background: var(--bg-card-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            animation: fadeIn 0.2s ease;
+        }
+
+        .yt-dual-inline-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-muted);
+        }
+
+        .yt-dual-inline-icon {
+            color: var(--accent-primary);
+            flex-shrink: 0;
+        }
+
+        .yt-dual-inline-text {
+            font-size: 0.88rem;
+            font-weight: 500;
+            color: var(--text-main);
+        }
+
+        .yt-dual-inline-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        @media (max-width: 640px) {
+            .yt-dual-inline-actions {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .btn-dual-choice {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+            text-align: center;
+        }
+
+        .btn-dual-choice:hover {
+            color: var(--text-main);
+            border-color: var(--border-subtle);
+        }
+
+        .btn-dual-choice.active {
+            border-color: var(--accent-primary);
+            color: var(--accent-primary);
+            background: var(--accent-subtle);
+        }
+
+        /* Responsive */
         @media (max-width: 820px) {
             body {
-                padding: 14px 10px 60px;
+                padding: 16px 12px 60px;
             }
 
             .navbar {
                 flex-direction: column;
-                padding: 12px 14px;
-                gap: 12px;
-            }
-
-            .brand {
-                align-self: center;
+                padding: 12px;
+                gap: 10px;
             }
 
             .nav-tabs {
@@ -1301,21 +1646,21 @@
             }
 
             .nav-tab-btn {
-                padding: 8px 12px;
+                padding: 7px 12px;
                 font-size: 0.82rem;
             }
 
             .hero h1 {
-                font-size: 1.7rem;
+                font-size: 1.6rem;
             }
 
             .main-card {
-                padding: 20px 14px;
+                padding: 20px 16px;
             }
 
             .result-card-body {
                 grid-template-columns: 1fr;
-                gap: 16px;
+                gap: 14px;
             }
 
             .download-actions-grid {
@@ -1346,387 +1691,6 @@
                 width: 100%;
             }
         }
-
-        /* ==========================================================================
-           Kalite / Yer Tasarrufu Seçici & Modal Stilleri (Space Bunny UX)
-           ========================================================================== */
-        .quality-selector-container {
-            background: var(--bg-card-subtle);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-md);
-            padding: 16px;
-            margin-top: 16px;
-            margin-bottom: 16px;
-        }
-
-        .quality-section-group {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .quality-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .quality-header-title {
-            font-size: 0.88rem;
-            font-weight: 700;
-            color: var(--text-main);
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .quality-selected-label {
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: var(--accent-primary);
-            background: rgba(99, 102, 241, 0.12);
-            padding: 2px 8px;
-            border-radius: 999px;
-            border: 1px solid rgba(99, 102, 241, 0.25);
-        }
-
-        .quality-pills-row {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-        }
-
-        @media (max-width: 640px) {
-            .quality-pills-row {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .quality-pill-btn {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            padding: 9px 12px;
-            border-radius: var(--radius-sm);
-            border: 1.5px solid var(--border-color);
-            background: var(--bg-card);
-            color: var(--text-muted);
-            font-size: 0.82rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            text-align: center;
-        }
-
-        .quality-pill-btn:hover {
-            border-color: var(--accent-primary);
-            color: var(--text-main);
-            background: rgba(99, 102, 241, 0.06);
-        }
-
-        .quality-pill-btn.active {
-            border-color: var(--accent-primary);
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.16) 0%, rgba(124, 58, 237, 0.16) 100%);
-            color: var(--accent-primary);
-            font-weight: 700;
-            box-shadow: 0 2px 8px rgba(99, 102, 241, 0.2);
-        }
-
-        .quality-pill-btn .pill-badge {
-            font-size: 1rem;
-        }
-
-        .quality-preset-group {
-            margin-bottom: 14px;
-        }
-
-        /* YouTube Dual Video vs Playlist Modal */
-        .modal-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 0, 0, 0.72);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 10000;
-            padding: 20px;
-            animation: modalFadeIn 0.2s ease;
-        }
-
-        .modal-overlay.active {
-            display: flex;
-        }
-
-        @keyframes modalFadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-
-        .modal-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-xl);
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1);
-            max-width: 520px;
-            width: 100%;
-            padding: 28px;
-            position: relative;
-            animation: modalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        @keyframes modalSlideUp {
-            from {
-                opacity: 0;
-                transform: translateY(20px) scale(0.96);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
-        }
-
-        .modal-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 12px;
-        }
-
-        .modal-title-wrap {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .modal-title-icon {
-            font-size: 1.5rem;
-        }
-
-        .modal-title {
-            font-size: 1.25rem;
-            font-weight: 700;
-            color: var(--text-main);
-            margin: 0;
-        }
-
-        .modal-close-btn {
-            background: transparent;
-            border: none;
-            color: var(--text-muted);
-            font-size: 1.3rem;
-            cursor: pointer;
-            padding: 4px 8px;
-            border-radius: 6px;
-            transition: all 0.2s;
-        }
-
-        .modal-close-btn:hover {
-            color: var(--text-main);
-            background: rgba(255, 255, 255, 0.1);
-        }
-
-        .modal-desc {
-            color: var(--text-muted);
-            font-size: 0.92rem;
-            line-height: 1.5;
-            margin-bottom: 22px;
-        }
-
-        .modal-choice-list {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .modal-choice-btn {
-            display: flex;
-            align-items: flex-start;
-            gap: 14px;
-            padding: 16px 18px;
-            border-radius: var(--radius-md);
-            border: 1.5px solid var(--border-color);
-            background: var(--bg-card-subtle);
-            color: var(--text-main);
-            cursor: pointer;
-            transition: all 0.2s ease;
-            text-align: left;
-            width: 100%;
-        }
-
-        .modal-choice-btn:hover {
-            border-color: var(--accent-primary);
-            background: rgba(99, 102, 241, 0.08);
-            transform: translateY(-2px);
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
-        }
-
-        .modal-choice-icon {
-            font-size: 1.6rem;
-            line-height: 1;
-            margin-top: 2px;
-        }
-
-        .modal-choice-content {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .modal-choice-heading {
-            font-size: 1.02rem;
-            font-weight: 700;
-            color: var(--text-main);
-        }
-
-        .modal-choice-subtext {
-            font-size: 0.82rem;
-            color: var(--text-muted);
-            line-height: 1.4;
-        }
-
-        .modal-choice-video:hover {
-            border-color: #ef4444;
-            background: rgba(239, 68, 68, 0.08);
-        }
-        .modal-choice-video:hover .modal-choice-heading {
-            color: #ef4444;
-        }
-
-        .modal-choice-playlist:hover {
-            border-color: #3b82f6;
-            background: rgba(59, 130, 246, 0.08);
-        }
-        .modal-choice-playlist:hover .modal-choice-heading {
-            color: #3b82f6;
-        }
-
-        /* ==========================================================================
-           YouTube Dual Video vs Playlist Inline Seçenek Kutusu (Space Bunny Glassmorphism)
-           ========================================================================== */
-        .yt-dual-inline-box {
-            display: none;
-            flex-direction: column;
-            gap: 12px;
-            margin-top: 14px;
-            margin-bottom: 12px;
-            padding: 16px 20px;
-            background: rgba(255, 255, 255, 0.72);
-            border: 1.5px solid var(--border-glass);
-            border-radius: var(--radius-lg);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.4);
-            animation: ytInlineFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-            position: relative;
-            overflow: hidden;
-        }
-
-        [data-theme="dark"] .yt-dual-inline-box {
-            background: rgba(30, 41, 59, 0.72);
-            border-color: rgba(255, 255, 255, 0.12);
-            box-shadow: 0 12px 30px -5px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.06);
-        }
-
-        @keyframes ytInlineFadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(-8px) scale(0.99);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .yt-dual-inline-header {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .yt-dual-inline-icon {
-            font-size: 1.35rem;
-            line-height: 1;
-            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.12));
-        }
-
-        .yt-dual-inline-text {
-            font-size: 0.95rem;
-            font-weight: 600;
-            color: var(--text-main);
-            line-height: 1.4;
-        }
-
-        .yt-dual-inline-actions {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-        }
-
-        @media (max-width: 640px) {
-            .yt-dual-inline-actions {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .btn-dual-choice {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            padding: 12px 18px;
-            border-radius: var(--radius-md);
-            border: 1.5px solid var(--border-color);
-            background: var(--bg-card);
-            color: var(--text-main);
-            font-size: 0.92rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-            box-shadow: var(--shadow-subtle);
-            user-select: none;
-            text-align: center;
-        }
-
-        .btn-dual-choice:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
-        }
-
-        .btn-dual-choice:active {
-            transform: translateY(0);
-        }
-
-        .btn-dual-choice.btn-dual-video {
-            border-color: rgba(99, 102, 241, 0.35);
-        }
-
-        .btn-dual-choice.btn-dual-video:hover,
-        .btn-dual-choice.btn-dual-video.active {
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(124, 58, 237, 0.16));
-            border-color: var(--accent-primary);
-            color: var(--accent-primary);
-            box-shadow: 0 0 16px rgba(99, 102, 241, 0.25);
-        }
-
-        .btn-dual-choice.btn-dual-playlist {
-            border-color: rgba(239, 68, 68, 0.35);
-        }
-
-        .btn-dual-choice.btn-dual-playlist:hover,
-        .btn-dual-choice.btn-dual-playlist.active {
-            background: linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(245, 158, 11, 0.16));
-            border-color: var(--accent-yt);
-            color: var(--accent-yt);
-            box-shadow: 0 0 16px rgba(239, 68, 68, 0.25);
-        }
-
     </style>
 </head>
 <body>
@@ -1736,21 +1700,35 @@
              ========================================================================== -->
         <nav class="navbar">
             <div class="brand" onclick="switchMainTab('universal')">
-                <span class="brand-icon">⚡</span>
+                <svg class="brand-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2v14M19 9l-7 7-7-7"/>
+                    <path d="M2 19h20"/>
+                </svg>
                 <span class="brand-text">MediaHub</span>
             </div>
 
             <div class="nav-tabs">
                 <button class="nav-tab-btn active" id="tab-btn-universal" onclick="switchMainTab('universal')">
-                    <span class="tab-icon">🌐</span>
+                    <svg class="nav-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                        <path d="M2 12h20"></path>
+                    </svg>
                     <span class="tab-label">Evrensel İndirici</span>
                 </button>
                 <button class="nav-tab-btn" id="tab-btn-youtube" onclick="switchMainTab('youtube')">
-                    <span class="tab-icon">🔴</span>
+                    <svg class="nav-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m10 15 5-3-5-3v6Z"></path>
+                        <rect width="20" height="14" x="2" y="5" rx="3"></rect>
+                    </svg>
                     <span class="tab-label">YouTube Modu</span>
                 </button>
                 <button class="nav-tab-btn" id="tab-btn-downloads" onclick="switchMainTab('downloads')">
-                    <span class="tab-icon">📥</span>
+                    <svg class="nav-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" x2="12" y1="15" y2="3"></line>
+                    </svg>
                     <span class="tab-label">İndirilenler</span>
                     <span class="badge badge-zero" id="downloadBadge">0</span>
                 </button>
@@ -1761,7 +1739,7 @@
                     <span id="lang-label">TR</span>
                 </button>
                 <button class="icon-btn theme-btn" id="theme-btn" onclick="toggleTheme()" title="Açık / Koyu Tema">
-                    <span id="theme-icon">🌙</span>
+                    <span id="theme-icon"></span>
                 </button>
             </div>
         </nav>
@@ -1771,19 +1749,7 @@
              ========================================================================== -->
         <header class="hero">
             <h1 id="hero-title">Tüm Platformlardan Tek Tıkla İndirin</h1>
-            <p id="hero-subtitle">YouTube, TikTok, Twitter/X, Instagram, Bulut Depolama (Gofile vb.), Web Akışları, Facebook, Reddit ve Vimeo platformlarından video, ses ve dosyaları kayıpsız indirin.</p>
-
-                        <div class="platform-badges">
-                <span class="platform-pill">🔴 YouTube</span>
-                <span class="platform-pill">🎵 TikTok</span>
-                <span class="platform-pill">𝕏 Twitter / X</span>
-                <span class="platform-pill">📸 Instagram</span>
-                <span class="platform-pill">📦 Bulut Depolama (Gofile vb.)</span>
-                <span class="platform-pill">🌐 Web Akışları</span>
-                <span class="platform-pill">📘 Facebook</span>
-                <span class="platform-pill">🤖 Reddit</span>
-                <span class="platform-pill">🎥 Vimeo</span>
-            </div>
+            <p id="hero-subtitle">YouTube, TikTok, Twitter/X, Instagram, Gofile ve tüm web akışlarından en yüksek hızda, kayıpsız indirme.</p>
         </header>
 
         <!-- ==========================================================================
@@ -1792,12 +1758,17 @@
         <main class="main-card">
 
             <!-- ====================================================================
-                 SEKME 1: 🌐 Evrensel İndirici
+                 SEKME 1: Evrensel İndirici
                  ==================================================================== -->
             <section id="view-universal" class="view-section active">
                 <div class="input-box">
                     <div class="input-wrapper">
-                        <span class="input-icon">🔗</span>
+                        <span class="input-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                            </svg>
+                        </span>
                         <input 
                             type="url" 
                             id="univ-url-input" 
@@ -1807,12 +1778,38 @@
                             autofocus
                         />
                     </div>
+                    <div class="platform-hints" id="univ-platform-hints">
+                        <span class="platform-hint-label">Desteklenen:</span>
+                        <span class="platform-hint-tag">YouTube</span>
+                        <span class="hint-dot">·</span>
+                        <span class="platform-hint-tag">TikTok</span>
+                        <span class="hint-dot">·</span>
+                        <span class="platform-hint-tag">Instagram</span>
+                        <span class="hint-dot">·</span>
+                        <span class="platform-hint-tag">X (Twitter)</span>
+                        <span class="hint-dot">·</span>
+                        <span class="platform-hint-tag">Facebook</span>
+                        <span class="hint-dot">·</span>
+                        <span class="platform-hint-tag">Reddit</span>
+                        <span class="hint-dot">·</span>
+                        <span class="platform-hint-tag">Vimeo</span>
+                        <span class="hint-dot">·</span>
+                        <span class="platform-hint-tag">Bulut Depolama</span>
+                        <span id="univ-detected-badge" class="platform-detected-pill" style="display: none;"></span>
+                    </div>
                     <div class="action-row">
                         <button class="btn-analyze" id="btn-univ-analyze" onclick="analyzeUniversalVideo()">
-                            <span id="univ-analyze-text">🔍 Analiz Et / Getir</span>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <path d="m21 21-4.3-4.3"></path>
+                            </svg>
+                            <span id="univ-analyze-text">Analiz Et</span>
                         </button>
                         <button class="btn-paste" onclick="pasteToUniversal()" title="Panodaki Linki Yapıştır">
-                            <span>📋</span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect>
+                                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                            </svg>
                             <span>Yapıştır</span>
                         </button>
                     </div>
@@ -1825,7 +1822,7 @@
                     <span id="univ-loading-text">Bağlantı taranıyor ve formatlar analiz ediliyor...</span>
                 </div>
 
-                                <!-- Sonuç Kartı -->
+                <!-- Sonuç Kartı -->
                 <div id="univ-result-card" class="result-card">
                     <div class="result-card-body">
                         <div class="thumb-wrapper">
@@ -1834,53 +1831,47 @@
                         <div class="result-details">
                             <h2 id="univ-result-title" class="result-title">Dosya Başlığı</h2>
                             <div class="meta-badges">
-                                <span id="univ-badge-platform" class="badge-pill badge-platform">🌐 Web Akışları</span>
-                                <span id="univ-badge-duration" class="badge-pill">⏱️ 0:00</span>
-                                <span id="univ-badge-uploader" class="badge-pill" style="display:none;">👤 Kanal</span>
+                                <span id="univ-badge-platform" class="badge-pill badge-platform">Web Akışları</span>
+                                <span id="univ-badge-duration" class="badge-pill">0:00</span>
+                                <span id="univ-badge-uploader" class="badge-pill" style="display:none;">Kanal</span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Kalite / Boyut Seçici (Yer Tasarrufu Modu) -->
+                    <!-- Kalite / Boyut Seçici -->
                     <div class="quality-selector-container" id="univ-quality-container">
                         <div class="quality-section-group">
                             <div class="quality-header">
-                                <span class="quality-header-title">📹 Video Kalitesi & Yer Tasarrufu:</span>
-                                <span class="quality-selected-label" id="univ-video-quality-label">🏆 En Yüksek Kalite (1080p+)</span>
+                                <span class="quality-header-title">Kalite Seçenekleri:</span>
+                                <span class="quality-selected-label" id="univ-video-quality-label">1080p+ (En Yüksek)</span>
                             </div>
                             <div class="quality-pills-row" id="univ-video-quality-pills">
-                                <button type="button" class="quality-pill-btn active" data-quality="best" onclick="selectUnivVideoQuality('best', '🏆 En Yüksek Kalite (1080p+)', this)">
-                                    <span class="pill-badge">🏆</span>
-                                    <span class="pill-text">En Yüksek Kalite (1080p+)</span>
+                                <button type="button" class="quality-pill-btn active" data-quality="best" onclick="selectUnivVideoQuality('best', '1080p+ (En Yüksek)', this)">
+                                    <span class="pill-text">1080p+ (En Yüksek)</span>
                                 </button>
-                                <button type="button" class="quality-pill-btn" data-quality="720p" onclick="selectUnivVideoQuality('720p', '⚖️ Standart / Dengeli (720p)', this)">
-                                    <span class="pill-badge">⚖️</span>
-                                    <span class="pill-text">Standart / Dengeli (720p)</span>
+                                <button type="button" class="quality-pill-btn" data-quality="720p" onclick="selectUnivVideoQuality('720p', '720p (Standart)', this)">
+                                    <span class="pill-text">720p (Standart)</span>
                                 </button>
-                                <button type="button" class="quality-pill-btn" data-quality="480p" onclick="selectUnivVideoQuality('480p', '💾 Yer Tasarrufu (480p / 360p)', this)">
-                                    <span class="pill-badge">💾</span>
-                                    <span class="pill-text">Yer Tasarrufu (480p / 360p)</span>
+                                <button type="button" class="quality-pill-btn" data-quality="480p" onclick="selectUnivVideoQuality('480p', '480p (Düşük Boyut)', this)">
+                                    <span class="pill-text">480p (Düşük Boyut)</span>
                                 </button>
                             </div>
                         </div>
 
                         <div class="quality-section-group" style="margin-top: 14px;">
                             <div class="quality-header">
-                                <span class="quality-header-title">🎵 Ses Kalitesi (Bit Hızı):</span>
-                                <span class="quality-selected-label" id="univ-audio-quality-label">🎵 Yüksek Kalite (320 kbps)</span>
+                                <span class="quality-header-title">Ses Kalitesi:</span>
+                                <span class="quality-selected-label" id="univ-audio-quality-label">320 kbps (Yüksek)</span>
                             </div>
                             <div class="quality-pills-row" id="univ-audio-quality-pills">
-                                <button type="button" class="quality-pill-btn active" data-quality="320" onclick="selectUnivAudioQuality('320', '🎵 Yüksek Kalite (320 kbps)', this)">
-                                    <span class="pill-badge">🎵</span>
-                                    <span class="pill-text">Yüksek Kalite (320 kbps)</span>
+                                <button type="button" class="quality-pill-btn active" data-quality="320" onclick="selectUnivAudioQuality('320', '320 kbps (Yüksek)', this)">
+                                    <span class="pill-text">320 kbps (Yüksek)</span>
                                 </button>
-                                <button type="button" class="quality-pill-btn" data-quality="192" onclick="selectUnivAudioQuality('192', '⚖️ Standart (192 kbps)', this)">
-                                    <span class="pill-badge">⚖️</span>
-                                    <span class="pill-text">Standart (192 kbps)</span>
+                                <button type="button" class="quality-pill-btn" data-quality="192" onclick="selectUnivAudioQuality('192', '192 kbps (Standart)', this)">
+                                    <span class="pill-text">192 kbps (Standart)</span>
                                 </button>
-                                <button type="button" class="quality-pill-btn" data-quality="128" onclick="selectUnivAudioQuality('128', '💾 Yer Tasarrufu (128 kbps)', this)">
-                                    <span class="pill-badge">💾</span>
-                                    <span class="pill-text">Yer Tasarrufu (128 kbps)</span>
+                                <button type="button" class="quality-pill-btn" data-quality="128" onclick="selectUnivAudioQuality('128', '128 kbps (Düşük Boyut)', this)">
+                                    <span class="pill-text">128 kbps (Düşük Boyut)</span>
                                 </button>
                             </div>
                         </div>
@@ -1889,15 +1880,36 @@
                     <!-- İndirme Butonları Grid -->
                     <div id="univ-actions-grid" class="download-actions-grid">
                         <button class="btn-download-opt btn-download-video" id="btn-univ-video" onclick="startUniversalDownload('video')">
-                            <span id="univ-btn-video-text">📹 Videoyu İndir (MP4)</span>
-                            <span class="btn-subtext" id="univ-btn-video-subtext">Seçilen: 🏆 En Yüksek Kalite (1080p+)</span>
+                            <span class="btn-main-label">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="7 10 12 15 17 10"></polyline>
+                                    <line x1="12" x2="12" y1="15" y2="3"></line>
+                                </svg>
+                                <span id="univ-btn-video-text">Videoyu İndir</span>
+                            </span>
+                            <span class="btn-subtext" id="univ-btn-video-subtext">1080p+ (En Yüksek)</span>
                         </button>
                         <button class="btn-download-opt btn-download-audio" id="btn-univ-audio" onclick="startUniversalDownload('audio')">
-                            <span id="univ-btn-audio-text">🎵 Sesi İndir (MP3)</span>
-                            <span class="btn-subtext" id="univ-btn-audio-subtext">Seçilen: 🎵 Yüksek Kalite (320 kbps)</span>
+                            <span class="btn-main-label">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M9 18V5l12-2v13"></path>
+                                    <circle cx="6" cy="18" r="3"></circle>
+                                    <circle cx="18" cy="16" r="3"></circle>
+                                </svg>
+                                <span id="univ-btn-audio-text">Sesi İndir</span>
+                            </span>
+                            <span class="btn-subtext" id="univ-btn-audio-subtext">320 kbps (Yüksek)</span>
                         </button>
                         <button class="btn-download-opt btn-download-file" id="btn-univ-file" onclick="startUniversalDownload('file')" style="display:none;">
-                            <span>📦 Dosyayı / Arşivi İndir (ZIP/Dosya)</span>
+                            <span class="btn-main-label">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="7 10 12 15 17 10"></polyline>
+                                    <line x1="12" x2="12" y1="15" y2="3"></line>
+                                </svg>
+                                <span>Dosyayı İndir</span>
+                            </span>
                             <span class="btn-subtext">Orijinal dosya doğrudan indirilir</span>
                         </button>
                     </div>
@@ -1905,21 +1917,18 @@
             </section>
 
             <!-- ====================================================================
-                 SEKME 2: 🔴 YouTube Modu
+                 SEKME 2: YouTube Modu
                  ==================================================================== -->
             <section id="view-youtube" class="view-section">
-                <!-- Alt Mod Seçici (Segmented Switch) -->
+                <!-- Alt Mod Seçici -->
                 <div class="submode-switch">
                     <button class="submode-btn active" id="yt-submode-single-btn" onclick="switchYtSubmode('single')">
-                        <span>🎬</span>
                         <span>Tek Video</span>
                     </button>
                     <button class="submode-btn" id="yt-submode-playlist-btn" onclick="switchYtSubmode('playlist')">
-                        <span>📂</span>
-                        <span>Oynatma Listesi (Playlist)</span>
+                        <span>Oynatma Listesi</span>
                     </button>
                     <button class="submode-btn" id="yt-submode-search-btn" onclick="switchYtSubmode('search')">
-                        <span>🔍</span>
                         <span>Video Arama</span>
                     </button>
                 </div>
@@ -1928,7 +1937,12 @@
                 <div id="yt-submode-single" class="yt-section active">
                     <div class="input-box">
                         <div class="input-wrapper">
-                            <span class="input-icon">🔴</span>
+                            <span class="input-icon">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="m10 15 5-3-5-3v6Z"></path>
+                                    <rect width="20" height="14" x="2" y="5" rx="3"></rect>
+                                </svg>
+                            </span>
                             <input 
                                 type="url" 
                                 id="yt-single-url" 
@@ -1939,27 +1953,38 @@
                         </div>
                         <div class="action-row">
                             <button class="btn-analyze" id="btn-yt-single-analyze" onclick="analyzeYtSingleVideo()">
-                                <span>🔍 Video Bilgilerini Getir</span>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <path d="m21 21-4.3-4.3"></path>
+                                </svg>
+                                <span>Video Bilgilerini Getir</span>
                             </button>
                             <button class="btn-paste" onclick="pasteToYtSingle()" title="Panodan Yapıştır">
-                                <span>📋</span>
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect>
+                                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                                </svg>
                                 <span>Yapıştır</span>
                             </button>
                         </div>
                     </div>
 
-                    <!-- Dual URL Inline Seçenek Kutusu (Space Bunny UI) -->
+                    <!-- Dual URL Inline Seçenek Kutusu -->
                     <div id="yt-dual-inline-box" class="yt-dual-inline-box" style="display: none;">
                         <div class="yt-dual-inline-header">
-                            <span class="yt-dual-inline-icon">💡</span>
+                            <svg class="yt-dual-inline-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M12 16v-4"></path>
+                                <path d="M12 8h.01"></path>
+                            </svg>
                             <span class="yt-dual-inline-text">Bu bağlantı hem tekil bir video hem de bir oynatma listesi içeriyor:</span>
                         </div>
                         <div class="yt-dual-inline-actions">
                             <button type="button" class="btn-dual-choice btn-dual-video active" id="btn-dual-single-video" onclick="chooseYtDualOption('video')">
-                                <span>🎬 Videoyu Görüntüle / İndir</span>
+                                <span>Videoyu İndir</span>
                             </button>
                             <button type="button" class="btn-dual-choice btn-dual-playlist" id="btn-dual-single-playlist" onclick="chooseYtDualOption('playlist')">
-                                <span>📂 Oynatma Listesini Görüntüle / İndir</span>
+                                <span>Oynatma Listesini İndir</span>
                             </button>
                         </div>
                     </div>
@@ -1979,9 +2004,9 @@
                             <div class="result-details">
                                 <h2 id="yt-single-title" class="result-title">YouTube Video Başlığı</h2>
                                 <div class="meta-badges">
-                                    <span class="badge-pill badge-platform">🔴 YouTube</span>
-                                    <span id="yt-single-duration" class="badge-pill">⏱️ 0:00</span>
-                                    <span id="yt-single-uploader" class="badge-pill">👤 Kanal</span>
+                                    <span class="badge-pill badge-platform">YouTube</span>
+                                    <span id="yt-single-duration" class="badge-pill">0:00</span>
+                                    <span id="yt-single-uploader" class="badge-pill">Kanal</span>
                                 </div>
                             </div>
                         </div>
@@ -1989,28 +2014,25 @@
                         <!-- Format Seçim Paneli -->
                         <div class="yt-format-selector">
                             <div class="yt-format-tabs">
-                                <button class="yt-format-tab active" id="yt-tab-video" onclick="switchYtFormatTab('video')">📹 Video</button>
-                                <button class="yt-format-tab" id="yt-tab-audio" onclick="switchYtFormatTab('audio')">🎵 Ses</button>
+                                <button class="yt-format-tab active" id="yt-tab-video" onclick="switchYtFormatTab('video')">Video</button>
+                                <button class="yt-format-tab" id="yt-tab-audio" onclick="switchYtFormatTab('audio')">Ses</button>
                             </div>
 
-                                                        <!-- Video Seçenekleri -->
+                            <!-- Video Seçenekleri -->
                             <div id="yt-panel-video">
                                 <div class="quality-preset-group">
                                     <div class="quality-header" style="margin-bottom: 8px;">
-                                        <span class="quality-header-title">⚡ Hızlı Kalite & Yer Tasarrufu:</span>
+                                        <span class="quality-header-title">Kalite Seçenekleri:</span>
                                     </div>
                                     <div class="quality-pills-row" id="yt-video-quality-pills">
                                         <button type="button" class="quality-pill-btn active" data-quality="best" onclick="applyYtVideoQualityPreset('best', this)">
-                                            <span class="pill-badge">🏆</span>
-                                            <span class="pill-text">En Yüksek (1080p+)</span>
+                                            <span class="pill-text">1080p+ (En Yüksek)</span>
                                         </button>
                                         <button type="button" class="quality-pill-btn" data-quality="720p" onclick="applyYtVideoQualityPreset('720p', this)">
-                                            <span class="pill-badge">⚖️</span>
-                                            <span class="pill-text">Standart (720p)</span>
+                                            <span class="pill-text">720p (Standart)</span>
                                         </button>
                                         <button type="button" class="quality-pill-btn" data-quality="480p" onclick="applyYtVideoQualityPreset('480p', this)">
-                                            <span class="pill-badge">💾</span>
-                                            <span class="pill-text">Tasarruf (480p/360p)</span>
+                                            <span class="pill-text">480p (Düşük Boyut)</span>
                                         </button>
                                     </div>
                                 </div>
@@ -2036,7 +2058,12 @@
                                     </div>
                                 </div>
                                 <button class="btn-yt-download" id="btn-yt-dl-video" onclick="startYoutubeDownload('video')">
-                                    <span>📹 Videoyu İndir</span>
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                        <polyline points="7 10 12 15 17 10"></polyline>
+                                        <line x1="12" x2="12" y1="15" y2="3"></line>
+                                    </svg>
+                                    <span>Videoyu İndir</span>
                                 </button>
                             </div>
 
@@ -2044,20 +2071,17 @@
                             <div id="yt-panel-audio" style="display: none;">
                                 <div class="quality-preset-group">
                                     <div class="quality-header" style="margin-bottom: 8px;">
-                                        <span class="quality-header-title">⚡ Hızlı Ses Kalitesi & Tasarruf:</span>
+                                        <span class="quality-header-title">Ses Kalitesi:</span>
                                     </div>
                                     <div class="quality-pills-row" id="yt-audio-quality-pills">
                                         <button type="button" class="quality-pill-btn active" data-quality="320" onclick="applyYtAudioQualityPreset('320', this)">
-                                            <span class="pill-badge">🎵</span>
-                                            <span class="pill-text">Yüksek (320 kbps)</span>
+                                            <span class="pill-text">320 kbps (Yüksek)</span>
                                         </button>
                                         <button type="button" class="quality-pill-btn" data-quality="192" onclick="applyYtAudioQualityPreset('192', this)">
-                                            <span class="pill-badge">⚖️</span>
-                                            <span class="pill-text">Standart (192 kbps)</span>
+                                            <span class="pill-text">192 kbps (Standart)</span>
                                         </button>
                                         <button type="button" class="quality-pill-btn" data-quality="128" onclick="applyYtAudioQualityPreset('128', this)">
-                                            <span class="pill-badge">💾</span>
-                                            <span class="pill-text">Tasarruf (128 kbps)</span>
+                                            <span class="pill-text">128 kbps (Düşük Boyut)</span>
                                         </button>
                                     </div>
                                 </div>
@@ -2070,17 +2094,22 @@
                                         </select>
                                     </div>
                                     <div class="form-group">
-                                        <label for="yt-audio-quality">Bit Hızı (Kalite)</label>
+                                        <label for="yt-audio-quality">Bit Hızı</label>
                                         <select id="yt-audio-quality" class="form-select" onchange="onYtAudioQualitySelectChange(this.value)">
-                                            <option value="320" selected>320 kbps (Kristal Netlik)</option>
+                                            <option value="320" selected>320 kbps (En Yüksek)</option>
                                             <option value="256">256 kbps</option>
                                             <option value="192">192 kbps</option>
                                             <option value="128">128 kbps</option>
                                         </select>
                                     </div>
                                 </div>
-                                <button class="btn-yt-download" id="btn-yt-dl-audio" onclick="startYoutubeDownload('audio')">
-                                    <span>🎵 Sesi İndir</span>
+                                <button class="btn-yt-download btn-yt-dl-audio" id="btn-yt-dl-audio" onclick="startYoutubeDownload('audio')">
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M9 18V5l12-2v13"></path>
+                                        <circle cx="6" cy="18" r="3"></circle>
+                                        <circle cx="18" cy="16" r="3"></circle>
+                                    </svg>
+                                    <span>Sesi İndir</span>
                                 </button>
                             </div>
                         </div>
@@ -2091,7 +2120,14 @@
                 <div id="yt-submode-playlist" class="yt-section">
                     <div class="input-box">
                         <div class="input-wrapper">
-                            <span class="input-icon">📂</span>
+                            <span class="input-icon">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="m16 6 4 14"></path>
+                                    <path d="M12 6v14"></path>
+                                    <path d="M8 8v12"></path>
+                                    <path d="M4 4v16"></path>
+                                </svg>
+                            </span>
                             <input 
                                 type="url" 
                                 id="yt-playlist-url" 
@@ -2102,10 +2138,17 @@
                         </div>
                         <div class="action-row">
                             <button class="btn-analyze" id="btn-yt-playlist-analyze" onclick="loadYtPlaylist()">
-                                <span>📂 Playlist Bilgilerini Getir</span>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <path d="m21 21-4.3-4.3"></path>
+                                </svg>
+                                <span>Playlist Bilgilerini Getir</span>
                             </button>
                             <button class="btn-paste" onclick="pasteToYtPlaylist()" title="Panodan Yapıştır">
-                                <span>📋</span>
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect>
+                                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                                </svg>
                                 <span>Yapıştır</span>
                             </button>
                         </div>
@@ -2118,14 +2161,14 @@
                     </div>
 
                     <!-- Playlist İndirme Varsayılan Ayarları -->
-                    <div id="yt-playlist-defaults-card" class="yt-format-selector" style="display:none; margin-bottom: 18px;">
-                        <h4 style="margin-bottom: 12px; color: var(--text-main);">🎛 Toplu İndirme Ayarları</h4>
+                    <div id="yt-playlist-defaults-card" class="yt-format-selector" style="display:none; margin-bottom: 16px;">
+                        <h4 style="margin-bottom: 12px; color: var(--text-main); font-size: 0.95rem;">Toplu İndirme Ayarları</h4>
                         <div class="format-grid">
                             <div class="form-group">
                                 <label for="playlist-dl-type">İndirme Türü</label>
                                 <select id="playlist-dl-type" class="form-select" onchange="togglePlaylistTypeOptions()">
-                                    <option value="video" selected>📹 Video (MP4)</option>
-                                    <option value="audio">🎵 Ses (MP3 320kbps)</option>
+                                    <option value="video" selected>Video (MP4)</option>
+                                    <option value="audio">Ses (MP3 320 kbps)</option>
                                 </select>
                             </div>
                             <div class="form-group" id="playlist-quality-group">
@@ -2156,12 +2199,12 @@
                                     type="text" 
                                     id="playlist-filter-input" 
                                     class="playlist-search-input" 
-                                    placeholder="🔍 Video başlığına göre filtrele..." 
+                                    placeholder="Video başlığına göre filtrele..." 
                                     oninput="filterPlaylistList(this.value)"
                                 />
                             </div>
                             <div style="display: flex; gap: 8px; align-items: center;">
-                                <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer;">
+                                <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 500; cursor: pointer;">
                                     <input type="checkbox" id="playlist-master-checkbox" onchange="toggleSelectAllPlaylist(this.checked)" checked />
                                     <span>Tümünü Seç</span>
                                 </label>
@@ -2170,9 +2213,14 @@
 
                         <div class="playlist-items-container" id="playlist-items-list"></div>
 
-                        <div style="margin-top: 18px;">
+                        <div style="margin-top: 16px;">
                             <button class="btn-yt-download" id="btn-download-selected-playlist" onclick="downloadSelectedPlaylistItems()">
-                                <span>📥 Seçili Videoları İndir</span>
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="7 10 12 15 17 10"></polyline>
+                                    <line x1="12" x2="12" y1="15" y2="3"></line>
+                                </svg>
+                                <span>Seçili Videoları İndir</span>
                             </button>
                         </div>
                     </div>
@@ -2182,18 +2230,27 @@
                 <div id="yt-submode-search" class="yt-section">
                     <div class="input-box">
                         <div class="input-wrapper">
-                            <span class="input-icon">🔍</span>
+                            <span class="input-icon">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <path d="m21 21-4.3-4.3"></path>
+                                </svg>
+                            </span>
                             <input 
                                 type="text" 
                                 id="yt-search-input" 
                                 class="url-input" 
-                                placeholder="YouTube'da aramak istediğiniz video, müzik veya sanatçı..." 
+                                placeholder="YouTube'da aramak istediğiniz video veya müzik..." 
                                 onkeypress="if(event.key==='Enter') searchYouTubeVideos()"
                             />
                         </div>
                         <div class="action-row">
                             <button class="btn-analyze" id="btn-yt-search-submit" onclick="searchYouTubeVideos()">
-                                <span>🔍 Ara</span>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <path d="m21 21-4.3-4.3"></path>
+                                </svg>
+                                <span>Ara</span>
                             </button>
                         </div>
                     </div>
@@ -2210,31 +2267,37 @@
             </section>
 
             <!-- ====================================================================
-                 SEKME 3: 📥 İndirilenler (Downloads Hub)
+                 SEKME 3: İndirilenler (Downloads Hub)
                  ==================================================================== -->
             <section id="view-downloads" class="view-section">
                 <div class="hub-header">
                     <div class="hub-title-box">
-                        <h2><span>📥</span> <span>İndirilenler & İndirme Kuyruğu</span></h2>
-                        <p>Aktif indirmeleri takip edin, duraklatın veya tamamlanan dosyaları cihazınıza kaydedin.</p>
+                        <h2>İndirilenler & Kuyruk</h2>
+                        <p>Aktif indirmeleri takip edin veya tamamlanan dosyaları cihazınıza kaydedin.</p>
                     </div>
                     <div class="hub-actions">
                         <button class="btn-hub-clear" onclick="clearCompletedDownloads()" title="Tamamlanan veya hatalı indirmeleri listeden kaldır">
-                            <span>🧹 Tamamlananları Temizle</span>
+                            Tamamlananları Temizle
                         </button>
-                        <button class="btn-hub-clear" onclick="clearAllDownloads()" style="color: var(--error-color);" title="Tüm kuyruğu temizle">
-                            <span>🗑️ Tümünü Temizle</span>
+                        <button class="btn-hub-clear btn-clear-danger" onclick="clearAllDownloads()" title="Tüm kuyruğu temizle">
+                            Tümünü Temizle
                         </button>
                     </div>
                 </div>
 
-                <!-- Boş Durum Tasarımı -->
+                <!-- Boş Durum -->
                 <div id="hub-empty-state" class="empty-hub" style="display: none;">
-                    <div class="empty-icon">📥</div>
+                    <div class="empty-icon-wrap">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" x2="12" y1="15" y2="3"></line>
+                        </svg>
+                    </div>
                     <h3>Henüz bir indirme başlatmadınız</h3>
-                    <p>Evrensel İndirici veya YouTube sekmesinden bir video veya dosya linki yapıştırarak indirmeye başlayın.</p>
-                    <button class="btn-analyze" onclick="switchMainTab('universal')" style="display: inline-flex; width: auto; padding: 12px 24px;">
-                        <span>🌐 Yeni İndirme Başlat</span>
+                    <p>Evrensel İndirici veya YouTube sekmesinden bir video veya dosya bağlantısı yapıştırarak indirmeye başlayabilirsiniz.</p>
+                    <button class="btn-analyze" onclick="switchMainTab('universal')" style="display: inline-flex; width: auto; padding: 10px 20px;">
+                        <span>Yeni İndirme Başlat</span>
                     </button>
                 </div>
 
@@ -2244,34 +2307,40 @@
         </main>
     </div>
 
-    
     <!-- ==========================================================================
-         YouTube Video vs. Oynatma Listesi (Playlist) Seçici Modal
+         YouTube Video vs. Oynatma Listesi Seçici Modal
          ========================================================================== -->
     <div id="yt-choice-modal" class="modal-overlay" onclick="handleYtChoiceModalBackdrop(event)">
         <div class="modal-card">
             <div class="modal-header">
                 <div class="modal-title-wrap">
-                    <span class="modal-title-icon">🔀</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 16v-4"></path>
+                        <path d="M12 8h.01"></path>
+                    </svg>
                     <h3 class="modal-title">YouTube Bağlantı Türü Seçimi</h3>
                 </div>
-                <button type="button" class="modal-close-btn" onclick="closeYtChoiceModal()" title="Kapat">✕</button>
+                <button type="button" class="modal-close-btn" onclick="closeYtChoiceModal()" title="Kapat">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 6 6 18"></path>
+                        <path d="m6 6 12 12"></path>
+                    </svg>
+                </button>
             </div>
             <p class="modal-desc">
-                Bu bağlantı hem <strong>tekil bir videoyu</strong> hem de bir <strong>oynatma listesini (playlist)</strong> barındırıyor. Hangi işlemle devam etmek istersiniz?
+                Bu bağlantı hem tekil bir video hem de bir oynatma listesi içeriyor. Nasıl devam etmek istersiniz?
             </p>
             <div class="modal-choice-list">
                 <button type="button" class="modal-choice-btn modal-choice-video" onclick="selectYtChoice('video')">
-                    <span class="modal-choice-icon">🎬</span>
                     <div class="modal-choice-content">
-                        <span class="modal-choice-heading">[ 🎬 Yalnızca Bu Videoyu İndir ]</span>
+                        <span class="modal-choice-heading">Bu Videoyu İndir</span>
                         <span class="modal-choice-subtext">Yalnızca geçerli videoyu analiz eder ve listeyi atlar.</span>
                     </div>
                 </button>
                 <button type="button" class="modal-choice-btn modal-choice-playlist" onclick="selectYtChoice('playlist')">
-                    <span class="modal-choice-icon">📂</span>
                     <div class="modal-choice-content">
-                        <span class="modal-choice-heading">[ 📂 Tüm Oynatma Listesini İndir (Playlist) ]</span>
+                        <span class="modal-choice-heading">Tüm Oynatma Listesini İndir</span>
                         <span class="modal-choice-subtext">Tüm oynatma listesini tarar, toplu veya seçmeli indirme sunar.</span>
                     </div>
                 </button>
@@ -2280,7 +2349,7 @@
     </div>
 
     <!-- ==========================================================================
-         Toast Bildirim Konteyneri (Sağ Alt)
+         Toast Bildirim Konteyneri
          ========================================================================== -->
     <div class="toast-container" id="toast-container"></div>
 
@@ -2289,24 +2358,20 @@
          ========================================================================== -->
     <script>
         // ==========================================
-        // 1. Durum (State) Yönetimi & Sabitler
+        // 1. Global Durum (State) Yönetimi
         // ==========================================
+        let currentTheme = localStorage.getItem('mediahub_theme') || 
+            (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
         let currentLanguage = localStorage.getItem('mediahub_lang') || 'tr';
-        let currentTheme = localStorage.getItem('mediahub_theme') || 'light';
         let activeMainTab = 'universal';
         let activeYtSubmode = 'single';
 
-        // Evrensel İndirici State
         let currentUnivUrl = '';
         let currentUnivData = null;
-
-        // YouTube State
         let currentYtSingleUrl = '';
         let currentYtSingleData = null;
         let currentYtPlaylistData = null;
 
-        // İndirmeler Listesi (Kalıcı State)
-        // Her eleman: { id, title, platformName, platformIcon, formatLabel, status, percent, speed, eta, downloadUrl, filename, timestamp }
         let downloadsStore = [];
         let pollingTimer = null;
 
@@ -2316,7 +2381,11 @@
         function initTheme() {
             document.documentElement.setAttribute('data-theme', currentTheme);
             const icon = document.getElementById('theme-icon');
-            if (icon) icon.textContent = currentTheme === 'dark' ? '☀️' : '🌙';
+            if (icon) {
+                icon.innerHTML = currentTheme === 'dark' 
+                    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>`
+                    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>`;
+            }
         }
 
         function toggleTheme() {
@@ -2338,32 +2407,28 @@
                 ? 'Tüm Platformlardan Tek Tıkla İndirin' 
                 : 'Download in One Click From Any Platform';
             document.getElementById('hero-subtitle').textContent = isTr
-                ? 'YouTube, TikTok, Twitter/X, Instagram, Gofile (ZIP/Dosya), Facebook, Reddit ve yüzlerce web sitesinden video, ses ve dosyaları kayıpsız indirin.'
-                : 'Download videos, audios, and files seamlessly from YouTube, TikTok, Twitter/X, Instagram, Gofile, and hundreds of web sites.';
+                ? 'YouTube, TikTok, Twitter/X, Instagram, Gofile ve tüm web akışlarından en yüksek hızda, kayıpsız indirme.'
+                : 'Download videos, audios, and files seamlessly from YouTube, TikTok, Twitter/X, Instagram, Gofile, and web streams.';
         }
 
         // ==========================================
-        // 3. Sekme Geçişleri (Main & YouTube Submode)
+        // 3. Sekme Geçişleri
         // ==========================================
         function switchMainTab(tab) {
             activeMainTab = tab;
 
-            // Nav buton aktiflikleri
             document.querySelectorAll('.nav-tab-btn').forEach(btn => btn.classList.remove('active'));
             const activeBtn = document.getElementById(`tab-btn-${tab}`);
             if (activeBtn) activeBtn.classList.add('active');
 
-            // Görünüm bölümleri
             document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
             const activeSec = document.getElementById(`view-${tab}`);
             if (activeSec) activeSec.classList.add('active');
 
-            // Eğer downloads sekmesine geçildiyse listeyi hemen yenile
             if (tab === 'downloads') {
                 renderDownloadsHub();
             }
 
-            // URL hash güncellemesi (tarihçe için)
             try {
                 history.replaceState(null, '', '#' + tab);
             } catch (e) {}
@@ -2400,31 +2465,30 @@
             }
         }
 
-        
         // ==========================================
         // 4. Platform Tespiti ve Yardımcılar
         // ==========================================
         function detectPlatform(url) {
-            if (!url) return { name: 'Web Akışları', icon: '🌐', isFile: false };
+            if (!url) return { name: 'Web Akışları', isFile: false };
             const lower = url.toLowerCase();
             if (lower.includes('youtube.com') || lower.includes('youtu.be')) {
-                return { name: 'YouTube', icon: '🔴', isFile: false };
+                return { name: 'YouTube', isFile: false };
             } else if (lower.includes('tiktok.com')) {
-                return { name: 'TikTok', icon: '🎵', isFile: false };
+                return { name: 'TikTok', isFile: false };
             } else if (lower.includes('twitter.com') || lower.includes('x.com')) {
-                return { name: 'Twitter / X', icon: '𝕏', isFile: false };
+                return { name: 'Twitter / X', isFile: false };
             } else if (lower.includes('instagram.com')) {
-                return { name: 'Instagram', icon: '📸', isFile: false };
+                return { name: 'Instagram', isFile: false };
             } else if (lower.includes('gofile.io')) {
-                return { name: 'Bulut Depolama (Gofile vb.)', icon: '📦', isFile: true };
+                return { name: 'Bulut Depolama', isFile: true };
             } else if (lower.includes('facebook.com') || lower.includes('fb.watch')) {
-                return { name: 'Facebook', icon: '📘', isFile: false };
+                return { name: 'Facebook', isFile: false };
             } else if (lower.includes('reddit.com')) {
-                return { name: 'Reddit', icon: '🤖', isFile: false };
+                return { name: 'Reddit', isFile: false };
             } else if (lower.includes('vimeo.com')) {
-                return { name: 'Vimeo', icon: '🎥', isFile: false };
+                return { name: 'Vimeo', isFile: false };
             }
-            return { name: 'Web Akışları', icon: '🌐', isFile: false };
+            return { name: 'Web Akışları', isFile: false };
         }
 
         // ==========================================
@@ -2439,7 +2503,6 @@
             const isYt = lower.includes('youtube.com') || lower.includes('youtu.be');
             if (!isYt) return null;
 
-            // Hem video hem playlist var mı?
             const hasList = /[?&]list=([a-zA-Z0-9_-]+)/.test(trimmed);
             const hasVideo = /[?&]v=([a-zA-Z0-9_-]+)/.test(trimmed) || 
                              /youtu\.be\/([a-zA-Z0-9_-]+)/.test(trimmed) || 
@@ -2523,9 +2586,7 @@
             }
         }
 
-        // ==========================================
-        // 4.1. YouTube Sekmesi Inline Dual (Video vs Playlist) Kontrolleri
-        // ==========================================
+        // YouTube Sekmesi Inline Dual Kontrolleri
         let activeYtDualData = null;
 
         function showYtDualInlineBox(dualData) {
@@ -2565,7 +2626,7 @@
         }
 
         // ==========================================
-        // 4.2. Kalite / Boyut Seçici (Yer Tasarrufu) Kontrolleri
+        // 4.2. Kalite / Boyut Seçici Kontrolleri
         // ==========================================
         let currentUnivVideoQuality = 'best';
         let currentUnivAudioQuality = '320';
@@ -2583,7 +2644,7 @@
 
             const subtextEl = document.getElementById('univ-btn-video-subtext');
             if (subtextEl) {
-                subtextEl.textContent = `Seçilen: ${label}`;
+                subtextEl.textContent = label;
             }
         }
 
@@ -2600,7 +2661,7 @@
 
             const subtextEl = document.getElementById('univ-btn-audio-subtext');
             if (subtextEl) {
-                subtextEl.textContent = `Seçilen: ${label}`;
+                subtextEl.textContent = label;
             }
         }
 
@@ -2727,9 +2788,9 @@
 
             setTimeout(() => {
                 card.style.opacity = '0';
-                card.style.transform = 'translateY(15px)';
-                setTimeout(() => card.remove(), 300);
-            }, 4500);
+                card.style.transform = 'translateY(12px)';
+                setTimeout(() => card.remove(), 250);
+            }, 4200);
         }
 
         // ==========================================
@@ -2741,6 +2802,7 @@
                 if (text) {
                     const input = document.getElementById('univ-url-input');
                     input.value = text.trim();
+                    updateUniversalPlatformHint(input.value);
                     analyzeUniversalVideo();
                 }
             } catch (e) {
@@ -2750,8 +2812,23 @@
             }
         }
 
-        async function analyzeUniversalVideo(forceSingle = false) {
+        function updateUniversalPlatformHint(url) {
+            const badge = document.getElementById('univ-detected-badge');
+            if (!badge) return;
+            if (!url) {
+                badge.style.display = 'none';
+                return;
+            }
+            const platform = detectPlatform(url);
+            if (platform && platform.name !== 'Web Akışları') {
+                badge.textContent = `${platform.name} algılandı`;
+                badge.style.display = 'inline-flex';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
 
+        async function analyzeUniversalVideo(forceSingle = false) {
             const input = document.getElementById('univ-url-input');
             const url = input.value.trim();
 
@@ -2766,12 +2843,10 @@
                 return;
             }
 
-            // Hem video hem playlist içeriyorsa kullanıcıya modal ile sor
             if (!forceSingle && checkAndHandleDualUrl(url, 'universal')) {
                 return;
             }
 
-            // Salt playlist ise YouTube sekmesine yönlendir
             if (/[?&]list=/.test(url) && !/[?&]v=/.test(url) && !/youtu\.be\//.test(url)) {
                 switchMainTab('youtube');
                 switchYtSubmode('playlist');
@@ -2824,31 +2899,29 @@
             const btnFile = document.getElementById('btn-univ-file');
             const actionsGrid = document.getElementById('univ-actions-grid');
 
-            // Thumbnail
             if (data.thumbnail) {
                 thumbImg.src = data.thumbnail;
             } else {
-                thumbImg.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225"><rect width="400" height="225" fill="%231e293b"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="%2394a3b8" font-size="20">Önizleme Yok</text></svg>';
+                thumbImg.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225"><rect width="400" height="225" fill="%231e293b"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="%2394a3b8" font-size="16">Önizleme Yok</text></svg>';
             }
 
             titleEl.textContent = data.title || 'Dosya / Video';
-            platBadge.innerHTML = `${platform.icon} ${platform.name}`;
+            platBadge.textContent = platform.name;
 
             if (data.duration) {
-                durBadge.textContent = `⏱️ ${formatDuration(data.duration)}`;
+                durBadge.textContent = formatDuration(data.duration);
                 durBadge.style.display = 'inline-flex';
             } else {
                 durBadge.style.display = 'none';
             }
 
             if (data.uploader) {
-                upBadge.textContent = `👤 ${data.uploader}`;
+                upBadge.textContent = data.uploader;
                 upBadge.style.display = 'inline-flex';
             } else {
                 upBadge.style.display = 'none';
             }
 
-            // Gofile veya dosya platformu ise buton düzeni
             const qualityContainer = document.getElementById('univ-quality-container');
             if (platform.isFile) {
                 btnVideo.style.display = 'none';
@@ -2876,22 +2949,22 @@
             const fileFormat = type === 'audio' ? 'mp3' : 'mp4';
             const quality = type === 'audio' ? currentUnivAudioQuality : currentUnivVideoQuality;
 
-            let formatLabel = 'En Yüksek Kalite MP4';
+            let formatLabel = '1080p+ (En Yüksek)';
             if (type === 'video') {
-                if (quality === 'best') formatLabel = 'MP4 (1080p+ En Yüksek)';
-                else if (quality === '720p') formatLabel = 'MP4 (720p Standart)';
-                else if (quality === '480p') formatLabel = 'MP4 (480p Yer Tasarrufu)';
+                if (quality === 'best') formatLabel = '1080p+ (En Yüksek)';
+                else if (quality === '720p') formatLabel = '720p (Standart)';
+                else if (quality === '480p') formatLabel = '480p (Düşük Boyut)';
                 else formatLabel = `MP4 (${quality})`;
             } else if (type === 'audio') {
                 formatLabel = `MP3 (${quality} kbps)`;
             } else if (type === 'file') {
-                formatLabel = 'Orijinal Dosya (ZIP/Dosya)';
+                formatLabel = 'Orijinal Dosya';
             }
 
             const platform = detectPlatform(currentUnivUrl);
             const title = (currentUnivData && currentUnivData.title) ? currentUnivData.title : 'Dosya';
 
-            await initiateDownload(currentUnivUrl, format, fileFormat, quality, title, platform.name, platform.icon, formatLabel);
+            await initiateDownload(currentUnivUrl, format, fileFormat, quality, title, platform.name, formatLabel);
         }
 
         // ==========================================
@@ -2928,7 +3001,6 @@
                 return;
             }
 
-            // Dual URL kontrolü (Hem video hem playlist içeriyor mu?)
             const dual = parseYoutubeDualUrl(rawUrl) || (forceSingle ? activeYtDualData : null);
             let urlToAnalyze = rawUrl;
 
@@ -2945,7 +3017,6 @@
                     input.value = dual.singleVideoUrl;
                 }
             } else {
-                // Dual değilse ve SADECE saf playlist ise (URL'de video parametresi yoksa) doğrudan playlist sekmesine yönlendir
                 const isPurePlaylist = /\/playlist/.test(rawUrl) || (/[?&]list=/.test(rawUrl) && !/[?&]v=/.test(rawUrl) && !/youtu\.be\//.test(rawUrl) && !/\/shorts\//.test(rawUrl));
                 if (isPurePlaylist) {
                     hideYtDualInlineBox();
@@ -2980,8 +3051,8 @@
 
                     document.getElementById('yt-single-thumb').src = data.thumbnail || '';
                     document.getElementById('yt-single-title').textContent = data.title || 'Video';
-                    document.getElementById('yt-single-duration').textContent = `⏱️ ${formatDuration(data.duration)}`;
-                    document.getElementById('yt-single-uploader').textContent = `👤 ${data.uploader || 'YouTube'}`;
+                    document.getElementById('yt-single-duration').textContent = formatDuration(data.duration);
+                    document.getElementById('yt-single-uploader').textContent = data.uploader || 'YouTube';
 
                     populateYtQualities(data.max_quality || 'best', data.max_height || 1080);
 
@@ -3049,7 +3120,7 @@
             }
 
             const title = (currentYtSingleData && currentYtSingleData.title) ? currentYtSingleData.title : 'YouTube Video';
-            await initiateDownload(currentYtSingleUrl, format, fileFormat, quality, title, 'YouTube', '🔴', formatLabel);
+            await initiateDownload(currentYtSingleUrl, format, fileFormat, quality, title, 'YouTube', formatLabel);
         }
 
         // ==========================================
@@ -3175,13 +3246,13 @@
             const fileFormat = dlType === 'audio' ? 'mp3' : 'mp4';
             const formatLabel = dlType === 'audio' ? 'MP3 (320 kbps)' : `MP4 (${quality})`;
 
-            showToast(`🚀 ${selectedCbs.length} video indirme kuyruğuna eklendi!`, 'İndirilenler', () => switchMainTab('downloads'));
+            showToast(`${selectedCbs.length} video indirme kuyruğuna eklendi`, 'İndirilenler', () => switchMainTab('downloads'));
 
             for (const cb of selectedCbs) {
                 const idx = parseInt(cb.dataset.index, 10);
                 const entry = currentYtPlaylistData.entries[idx];
                 if (entry && entry.url) {
-                    await initiateDownload(entry.url, dlType, fileFormat, quality, entry.title, 'YouTube', '🔴', formatLabel);
+                    await initiateDownload(entry.url, dlType, fileFormat, quality, entry.title, 'YouTube', formatLabel);
                 }
             }
         }
@@ -3234,7 +3305,7 @@
                             <div class="search-info">
                                 <h4 class="search-title" title="${item.title}">${item.title}</h4>
                                 <span class="search-channel">${item.channel || 'YouTube'}</span>
-                                <span style="font-size: 0.78rem; color: var(--accent-yt); font-weight: 700; margin-top: 4px;">🎬 Analiz Et & İndir →</span>
+                                <span class="search-action-hint">Analiz Et & İndir →</span>
                             </div>
                         `;
                         grid.appendChild(card);
@@ -3254,7 +3325,7 @@
         // ==========================================
         // 10. İndirme Başlatma, Senkronizasyon & Polling
         // ==========================================
-        async function initiateDownload(url, format, fileFormat, quality, title, platformName, platformIcon, formatLabel) {
+        async function initiateDownload(url, format, fileFormat, quality, title, platformName, formatLabel) {
             try {
                 const res = await fetch('/api/download', {
                     method: 'POST',
@@ -3277,7 +3348,6 @@
                         url: url,
                         title: title || 'Medya İndirme',
                         platformName: platformName || 'Web',
-                        platformIcon: platformIcon || '🌐',
                         formatLabel: formatLabel,
                         status: 'queued',
                         percent: 0,
@@ -3288,22 +3358,18 @@
                         timestamp: Date.now()
                     };
 
-                    // Kuyruğa ve localStorage'a ekle
                     downloadsStore.unshift(newItem);
                     saveDownloadsStore();
                     updateBadgeCount();
 
-                    // Toast bildirimi çıkar
-                    showToast('🚀 İndirme başladı, İndirilenler sekmesine eklendi!', 'İndirilenler', () => {
+                    showToast('İndirme başlatıldı. İndirilenler sekmesine eklendi.', 'İndirilenler', () => {
                         switchMainTab('downloads');
                     });
 
-                    // Eğer şu an Downloads Hub sekmesindeyse hemen render et
                     if (activeMainTab === 'downloads') {
                         renderDownloadsHub();
                     }
 
-                    // Polling döngüsünü tetikle
                     startPollingIfNeeded();
                     return downloadId;
                 } else {
@@ -3315,7 +3381,6 @@
             }
         }
 
-        // Polling Motoru (Tüm aktif indirmeleri senkronize eder)
         function startPollingIfNeeded() {
             if (pollingTimer) return;
 
@@ -3344,7 +3409,7 @@
 
                             if (statusData.speed) {
                                 const speedMB = (statusData.speed / (1024 * 1024)).toFixed(2);
-                                item.speed = `🚀 ${speedMB} MB/s`;
+                                item.speed = `${speedMB} MB/s`;
                             } else {
                                 item.speed = '';
                             }
@@ -3352,14 +3417,14 @@
                             if (statusData.eta) {
                                 const min = Math.floor(statusData.eta / 60);
                                 const sec = Math.floor(statusData.eta % 60);
-                                item.eta = `⏳ ${min}:${sec.toString().padStart(2, '0')} kaldı`;
+                                item.eta = min > 0 ? `${min}d ${sec}s kaldı` : `${sec}s kaldı`;
                             } else {
                                 item.eta = '';
                             }
                         } else if (statusData.status === 'processing') {
                             item.status = 'processing';
                             item.percent = 96;
-                            item.speed = '⚙️ Birleştiriliyor...';
+                            item.speed = 'İşleniyor...';
                             item.eta = '';
                         } else if (statusData.status === 'paused') {
                             item.status = 'paused';
@@ -3370,7 +3435,6 @@
                             item.eta = '';
                             item.filename = statusData.filename || 'dosya';
 
-                            // Otomatik tarayıcı indirmesini tetikle
                             if (!item.autoTriggered) {
                                 item.autoTriggered = true;
                                 const link = document.createElement('a');
@@ -3378,32 +3442,26 @@
                                 link.download = item.filename;
                                 document.body.appendChild(link);
                                 link.click();
-                                document.body.removeChild(link);
-
-                                showToast(`✅ "${item.title}" başarıyla indirildi!`, 'Kaydet', () => {
-                                    window.open(item.downloadUrl, '_blank');
-                                });
+                                setTimeout(() => link.remove(), 1000);
                             }
                         } else if (statusData.status === 'error') {
                             item.status = 'error';
                             item.errorMessage = statusData.error || 'İndirme hatası oluştu';
                         }
 
-                        // Kartı DOM'da yerinde güncelle (eğer görünüyorsa)
                         updateDownloadCardDOM(item);
-
-                    } catch (pollErr) {
-                        console.warn('Status poll exception for id:', item.id, pollErr);
+                    } catch (e) {
+                        console.warn('Status poll warning:', e);
                     }
                 }
 
                 saveDownloadsStore();
                 updateBadgeCount();
-            }, 800);
+            }, 1000);
         }
 
         // ==========================================
-        // 11. Sekme 3: İndirilenler (Downloads Hub) UI
+        // 11. İndirilenler Hub Render Fonksiyonları
         // ==========================================
         function renderDownloadsHub() {
             const emptyState = document.getElementById('hub-empty-state');
@@ -3446,10 +3504,10 @@
             card.innerHTML = `
                 <div class="download-card-header">
                     <div class="dl-header-left">
-                        <span class="dl-platform-icon">${item.platformIcon || '🌐'}</span>
+                        <span class="dl-platform-tag">${item.platformName || 'Web'}</span>
                         <div style="min-width: 0;">
                             <div class="dl-title" title="${item.title}">${item.title}</div>
-                            <div style="font-size: 0.8rem; color: var(--text-muted);">${item.formatLabel || ''}</div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted);">${item.formatLabel || ''}</div>
                         </div>
                     </div>
                     <span class="dl-status-badge ${statusClass}" id="dl-badge-${item.id}">${labelText}</span>
@@ -3476,25 +3534,44 @@
         function renderCardControlsHtml(item) {
             if (item.status === 'downloading' || item.status === 'queued') {
                 return `
-                    <button class="btn-ctrl btn-ctrl-pause" onclick="pauseDownloadItem('${item.id}')">⏸️ Duraklat</button>
-                    <button class="btn-ctrl btn-ctrl-cancel" onclick="cancelDownloadItem('${item.id}')">❌ İptal</button>
+                    <button class="btn-ctrl btn-ctrl-pause" onclick="pauseDownloadItem('${item.id}')">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>
+                        <span>Duraklat</span>
+                    </button>
+                    <button class="btn-ctrl btn-ctrl-cancel" onclick="cancelDownloadItem('${item.id}')">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+                        <span>İptal</span>
+                    </button>
                 `;
             } else if (item.status === 'paused') {
                 return `
-                    <button class="btn-ctrl btn-ctrl-resume" onclick="resumeDownloadItem('${item.id}')">▶️ Devam Et</button>
-                    <button class="btn-ctrl btn-ctrl-cancel" onclick="cancelDownloadItem('${item.id}')">❌ İptal</button>
+                    <button class="btn-ctrl btn-ctrl-resume" onclick="resumeDownloadItem('${item.id}')">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+                        <span>Devam Et</span>
+                    </button>
+                    <button class="btn-ctrl btn-ctrl-cancel" onclick="cancelDownloadItem('${item.id}')">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+                        <span>İptal</span>
+                    </button>
                 `;
             } else if (item.status === 'completed') {
                 return `
                     <a href="${item.downloadUrl}" class="btn-save-device" download="${item.filename || 'dosya'}">
-                        <span>💾 Cihaza Kaydet</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>
+                        <span>Cihaza Kaydet</span>
                     </a>
-                    <button class="btn-ctrl btn-ctrl-cancel" onclick="removeDownloadItem('${item.id}')">🗑️ Kaldır</button>
+                    <button class="btn-ctrl btn-ctrl-cancel" onclick="removeDownloadItem('${item.id}')">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+                        <span>Kaldır</span>
+                    </button>
                 `;
             } else if (item.status === 'error') {
                 return `
                     <span style="font-size: 0.82rem; color: var(--error-color); margin-right: auto;">${item.errorMessage || 'Hata oluştu'}</span>
-                    <button class="btn-ctrl btn-ctrl-cancel" onclick="removeDownloadItem('${item.id}')">🗑️ Kaldır</button>
+                    <button class="btn-ctrl btn-ctrl-cancel" onclick="removeDownloadItem('${item.id}')">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+                        <span>Kaldır</span>
+                    </button>
                 `;
             }
             return '';
@@ -3609,7 +3686,6 @@
             }
         }
 
-        // Rozet Güncellemesi
         function updateBadgeCount() {
             const activeCount = downloadsStore.filter(d => 
                 d.status === 'queued' || d.status === 'downloading' || d.status === 'processing'
@@ -3628,7 +3704,6 @@
             }
         }
 
-        // LocalStorage İşlemleri
         function saveDownloadsStore() {
             try {
                 localStorage.setItem('mediahub_downloads', JSON.stringify(downloadsStore));
@@ -3650,11 +3725,17 @@
         }
 
         // ==========================================
-        // 12. Enter Dinleyicileri & Sayfa Başlatma
+        // 12. Dinleyiciler & Sayfa Başlatma
         // ==========================================
-        document.getElementById('univ-url-input').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') analyzeUniversalVideo();
-        });
+        const univInput = document.getElementById('univ-url-input');
+        if (univInput) {
+            univInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') analyzeUniversalVideo();
+            });
+            univInput.addEventListener('input', function() {
+                updateUniversalPlatformHint(this.value.trim());
+            });
+        }
 
         const ytSingleInput = document.getElementById('yt-single-url');
         if (ytSingleInput) {
@@ -3673,9 +3754,12 @@
             });
         }
 
-        document.getElementById('yt-playlist-url').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') loadYtPlaylist();
-        });
+        const ytPlaylistInput = document.getElementById('yt-playlist-url');
+        if (ytPlaylistInput) {
+            ytPlaylistInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') loadYtPlaylist();
+            });
+        }
 
         // Sayfa Başlatma
         initTheme();
@@ -3683,7 +3767,6 @@
         updateBadgeCount();
         startPollingIfNeeded();
 
-        // Hash kontrolü (örn. #youtube veya #downloads)
         const hash = window.location.hash.replace('#', '');
         if (hash === 'youtube' || hash === 'downloads' || hash === 'universal') {
             switchMainTab(hash);
