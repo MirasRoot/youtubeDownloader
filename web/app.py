@@ -24,6 +24,40 @@ import math
 import subprocess
 import zipfile
 
+try:
+    from curl_cffi import requests as cffi_requests
+    HAS_CURL_CFFI = True
+except ImportError:
+    cffi_requests = None
+    HAS_CURL_CFFI = False
+
+# Ses ve video senkronizasyon kalkanı (A/V Sync Shield)
+AV_SYNC_POSTPROCESSOR_ARGS = {
+    'Merger': [
+        '-c:v', 'copy',
+        '-c:a', 'aac',
+        '-b:a', '192k',
+        '-af', 'aresample=async=1000:min_hard_comp=0.100000:first_pts=0',
+        '-avoid_negative_ts', 'make_zero',
+        '-fflags', '+genpts+discardcorrupt'
+    ],
+    'FFmpegVideoRemuxer': [
+        '-c:v', 'copy',
+        '-c:a', 'copy',
+        '-avoid_negative_ts', 'make_zero',
+        '-fflags', '+genpts+discardcorrupt'
+    ]
+}
+
+AV_SYNC_DOWNLOADER_ARGS = {
+    'ffmpeg_i': [
+        '-reconnect', '1',
+        '-reconnect_streamed', '1',
+        '-reconnect_delay_max', '5',
+        '-fflags', '+genpts+discardcorrupt'
+    ]
+}
+
 # Logger yapılandırması
 logging.basicConfig(level=logging.INFO, format='[%(asctime)s] %(levelname)s: %(message)s')
 logger = logging.getLogger('downloader')
@@ -642,6 +676,28 @@ def get_custom_stream_info(url):
 get_sxy_info = get_custom_stream_info
 
 
+def fix_media_sync_fast(filepath):
+    """Kayıpsız (copy) hızlı remux ile moov atomunu başa taşır ve PTS/DTS zaman damgalarını hizalar."""
+    if not filepath or not os.path.exists(filepath):
+        return
+    try:
+        temp_fixed = filepath + ".fixed.mp4"
+        cmd = [
+            'ffmpeg', '-y', '-i', filepath,
+            '-c', 'copy',
+            '-movflags', '+faststart',
+            '-avoid_negative_ts', 'make_zero',
+            '-fflags', '+genpts+discardcorrupt',
+            temp_fixed
+        ]
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+        if res.returncode == 0 and os.path.exists(temp_fixed) and os.path.getsize(temp_fixed) > 0:
+            os.replace(temp_fixed, filepath)
+            logger.info(f"AV Sync fast remux applied: {filepath}")
+    except Exception as e:
+        logger.warning(f"Fast remux skipped/failed: {e}")
+
+
 def download_direct_stream(download_id, direct_link, filename, title, headers=None, expected_total=0):
     """Doğrudan HTTP/HTTPS akış linklerini chunk (64KB) olarak indirir ve progress takibi yapar."""
     temp_dir = tempfile.gettempdir()
@@ -745,6 +801,7 @@ def download_direct_stream(download_id, direct_link, filename, title, headers=No
             except OSError:
                 pass
         os.rename(part_filepath, temp_filepath)
+        fix_media_sync_fast(temp_filepath)
 
         with download_lock:
             download_status[download_id] = {
@@ -1021,20 +1078,21 @@ download_sxy = download_custom_stream
 
 
 # ==============================================================================
-# Space Bunny - Kademeli Katmanlı Video Sniffer (Tiered Cascade Sniffer)
+# Space Bunny - Universal Media Stream Resolver (Gelişmiş Çok Katmanlı Ayrıştırıcı)
 # ==============================================================================
 
 sniff_cache = {}
 SNIFF_CACHE_TTL = 900  # 15 dakika
 
-AD_PATTERNS = re.compile(
+TRACKER_FILTER_PATTERNS = re.compile(
     r'(doubleclick|googlesyndication|adnxs|adsterra|popads|vast|vpaid|tracker\.mp4|blank\.mp4|adzerk)',
     re.I
 )
-DRM_PATTERNS = re.compile(
+MEDIA_ENCRYPTION_PATTERNS = re.compile(
     r'(widevine|cenc:pssh|SAMPLE-AES|clearkey)',
     re.I
 )
+B64_STREAM_PATTERN = re.compile(r'["\'](aHR0c[A-Za-z0-9+/=]{16,})["\']')
 
 
 def get_from_sniff_cache(url):
@@ -1075,6 +1133,56 @@ def has_native_extractor(url):
         return False
     except Exception:
         return False
+
+
+def decode_embedded_base64_streams(text):
+    """JavaScript veya attribute içinde base64 ile kodlanmış stream linklerini çözer."""
+    found_urls = []
+    if not text:
+        return found_urls
+    matches = B64_STREAM_PATTERN.findall(text)
+    for raw in matches:
+        try:
+            pad = len(raw) % 4
+            padded = raw + ('=' * (4 - pad)) if pad else raw
+            decoded = base64.b64decode(padded).decode('utf-8', errors='ignore')
+            if any(ext in decoded.lower() for ext in ('.m3u8', '.mp4', '.webm')):
+                found_urls.append(decoded)
+        except Exception:
+            continue
+    return found_urls
+
+
+def clean_obfuscated_escapes(text):
+    r"""Hex (\xHH), Unicode (\uHHHH) ve JSON kaçışlarını saf metne çevirir."""
+    if not text:
+        return text
+    text = re.sub(r'\\x([0-9a-fA-F]{2})', lambda m: chr(int(m.group(1), 16)), text)
+    text = re.sub(r'\\u([0-9a-fA-F]{4})', lambda m: chr(int(m.group(1), 16)), text)
+    text = text.replace(r'\/', '/').replace('&amp;', '&')
+    return text
+
+
+def is_valid_media_stream_url(url_str):
+    """URL'nin geçerli bir m3u8 veya mp4/webm video akışı olup olmadığını ve resim/stil olmadığını doğrular."""
+    if not url_str or not isinstance(url_str, str):
+        return False, None
+    lower = url_str.lower()
+    if any(lower.endswith(ext) or f'{ext}?' in lower or f'{ext}/' in lower for ext in ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg', '.css', '.js', '.vtt', '.srt']):
+        return False, None
+    if re.search(r'\.m3u8(?:[/?#]|$)', lower):
+        return True, 'm3u8'
+    if re.search(r'\.(?:mp4|webm)(?:[/?#]|$)', lower):
+        return True, 'mp4'
+    return False, None
+
+
+def extract_quality_label(url_str):
+    """URL veya etiket içinden çözünürlük bilgisini ayıklar (1080p, 720p vb.)."""
+    m = re.search(r'(?:_|\b)(2160|1440|1080|720|480|360|240)p?\b', url_str, re.I)
+    if m:
+        return f"{m.group(1)}p"
+    return None
 
 
 def unpack_dean_edwards(packed_js):
@@ -1129,42 +1237,71 @@ def unpack_dean_edwards(packed_js):
         return packed_js
 
 
-def sniff_video_stream(page_url, depth=0):
+def sniff_video_stream(page_url, depth=0, session_cookies=None, referer=None):
     """
-    Kademeli Katmanlı Video Sniffer (Tiered Cascade Sniffer):
-    HTML, Meta, Schema.org LD+JSON, Inline JS ve Dean Edwards unpacked JS üzerinden
-    .m3u8 ve .mp4 video akışlarını ayıklar. Bulunamazsa depth=1 ile en fazla 2 video iframe'ini inceler.
+    Evrensel Medya Akış Ayrıştırıcısı (Universal Cascaded Media Stream Resolver):
+    HTML5, Data Attributes, JSON-LD, Player Konfigürasyonları, Base64 akışları,
+    Dinamik Player API sorguları, Dean Edwards JS ve Iframe Cascade üzerinden .m3u8 ve .mp4 akışlarını tespit eder.
     """
     if not is_safe_url(page_url):
         return {'found': False, 'error': 'Güvenlik gereği bu adrese erişilemez (SSRF Koruması).'}
 
     req_headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7'
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+        'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7',
+        'Sec-Ch-Ua': '"Chromium";v="123", "Not:A-Brand";v="8"',
+        'Sec-Ch-Ua-Mobile': '?0',
+        'Sec-Ch-Ua-Platform': '"Windows"'
     }
+    if referer:
+        req_headers['Referer'] = referer
 
-    try:
-        content_chunks = []
-        total_read = 0
-        with requests.get(page_url, headers=req_headers, stream=True, timeout=(4, 8), allow_redirects=True) as resp:
-            if resp.status_code >= 400:
-                return {'found': False, 'error': f'Sayfa yüklenemedi (HTTP {resp.status_code})'}
-            for chunk in resp.iter_content(chunk_size=65536):
-                content_chunks.append(chunk)
-                total_read += len(chunk)
-                if total_read >= 2 * 1024 * 1024:  # İlk 2 MB
-                    break
-        raw_html = b''.join(content_chunks).decode('utf-8', errors='replace')
-    except Exception as e:
-        logger.warning(f"Sniffer fetch error for {page_url}: {e}")
-        return {'found': False, 'error': f'Sayfa içeriği okunamadı: {str(e)}'}
+    raw_html = ""
+    resp_cookies = dict(session_cookies) if session_cookies else {}
 
-    # 1. DRM Tespiti
-    if DRM_PATTERNS.search(raw_html):
+    # 1. TLS/WAF Korumasını aşmak için curl_cffi dene, yoksa veya hata verirse standart requests ile devam et
+    if HAS_CURL_CFFI:
+        try:
+            cffi_sess = cffi_requests.Session(impersonate='chrome120')
+            if resp_cookies:
+                cffi_sess.cookies.update(resp_cookies)
+            resp = cffi_sess.get(page_url, headers=req_headers, timeout=12, allow_redirects=True)
+            if resp.status_code < 400:
+                raw_html = resp.text
+                if hasattr(resp, 'cookies') and resp.cookies:
+                    resp_cookies.update(dict(resp.cookies))
+        except Exception as e:
+            logger.debug(f"cffi sniffer fetch fallback: {e}")
+
+    if not raw_html:
+        try:
+            with requests.Session() as s:
+                if resp_cookies:
+                    s.cookies.update(resp_cookies)
+                with s.get(page_url, headers=req_headers, stream=True, timeout=(5, 10), allow_redirects=True) as resp:
+                    if resp.status_code < 400:
+                        content_chunks = []
+                        total_read = 0
+                        for chunk in resp.iter_content(chunk_size=65536):
+                            content_chunks.append(chunk)
+                            total_read += len(chunk)
+                            if total_read >= 3 * 1024 * 1024:
+                                break
+                        raw_html = b''.join(content_chunks).decode('utf-8', errors='replace')
+                        if resp.cookies:
+                            resp_cookies.update(resp.cookies.get_dict())
+        except Exception as e:
+            logger.warning(f"Sniffer fetch error for {page_url}: {e}")
+
+    if not raw_html:
+        return {'found': False, 'error': 'Sayfa içeriği okunamadı veya erişim engellendi.'}
+
+    # 2. DRM Koruması Tespiti
+    if MEDIA_ENCRYPTION_PATTERNS.search(raw_html):
         return {'found': False, 'error': 'Bu video DRM/telif korumalıdır (Widevine/FairPlay).'}
 
-    # 2. Başlık ve Thumbnail Ayıklama
+    # 3. Başlık ve Thumbnail Ayıklama
     title = ''
     thumbnail = ''
     og_title_m = re.search(r'<meta[^>]+(?:property|name)=["\']og:title["\'][^>]+content=["\'](.*?)["\']', raw_html, re.I)
@@ -1185,26 +1322,28 @@ def sniff_video_stream(page_url, depth=0):
 
     candidate_streams = []
 
-    def _normalize_and_add(raw_src):
+    def _normalize_and_add(raw_src, quality_label=None):
         if not raw_src or not isinstance(raw_src, str):
             return
-        cleaned = raw_src.replace(r'\/', '/').replace(r'\u002F', '/').replace(r'\u0026', '&').replace('&amp;', '&').strip('\'" \t\r\n')
+        cleaned = clean_obfuscated_escapes(raw_src.strip('\'" \t\r\n'))
         abs_url = urljoin(page_url, cleaned)
         if not is_safe_url(abs_url):
             return
-        if AD_PATTERNS.search(abs_url):
+        if TRACKER_FILTER_PATTERNS.search(abs_url):
             return
-        lower_cand = abs_url.lower()
-        cand_path = urlparse(lower_cand).path
-        is_m3u8 = cand_path.endswith('.m3u8') or '.m3u8?' in lower_cand
-        is_mp4 = cand_path.endswith('.mp4') or '.mp4?' in lower_cand or cand_path.endswith('.webm') or '.webm?' in lower_cand
-        if is_m3u8 or is_mp4:
-            stype = 'm3u8' if is_m3u8 else 'mp4'
+        valid, stype = is_valid_media_stream_url(abs_url)
+        if valid:
+            q_val = quality_label or extract_quality_label(abs_url)
             if not any(c['url'] == abs_url for c in candidate_streams):
-                candidate_streams.append({'url': abs_url, 'type': stype})
+                candidate_streams.append({
+                    'url': abs_url,
+                    'type': stype,
+                    'quality': q_val
+                })
 
-    # a) HTML5 video/source etiketleri
-    for m in re.finditer(r'<(?:video|source)\b[^>]*(?:src|data-src|data-video)=["\'](.*?)["\']', raw_html, re.I):
+    # a) HTML5 video, source ve genişletilmiş data attribute'ları
+    attr_pattern = r'''(?:src|data-src|data-video|data-video-url|data-file|data-stream|data-hls|data-manifest|data-mp4|data-media|data-url|data-source)=["\'](.*?)["\']'''
+    for m in re.finditer(attr_pattern, raw_html, re.I):
         _normalize_and_add(m.group(1))
 
     # b) Meta video etiketleri
@@ -1220,23 +1359,18 @@ def sniff_video_stream(page_url, depth=0):
             items = ld_data if isinstance(ld_data, list) else [ld_data]
             for item in items:
                 if isinstance(item, dict):
-                    if item.get('@type') == 'VideoObject' or 'VideoObject' in str(item.get('@type')):
+                    if 'VideoObject' in str(item.get('@type')):
                         if item.get('contentUrl'):
                             _normalize_and_add(item['contentUrl'])
-                        if item.get('embedUrl') and ('.m3u8' in item['embedUrl'] or '.mp4' in item['embedUrl']):
+                        if item.get('embedUrl'):
                             _normalize_and_add(item['embedUrl'])
-                    if '@graph' in item and isinstance(item['@graph'], list):
-                        for g in item['@graph']:
-                            if isinstance(g, dict) and g.get('@type') == 'VideoObject':
-                                if g.get('contentUrl'):
-                                    _normalize_and_add(g['contentUrl'])
         except Exception:
             pass
 
-    # d) Inline JS Configs (JWPlayer, VideoJS, Plyr ve genel akış değişkenleri)
+    # d) Inline JS Konfigürasyonları & JSON Değişkenleri
     js_patterns = [
-        r'(?:file|source|src)\s*:\s*["\'](https?:[^\s"\'<>]+\.(?:m3u8|mp4|webm)[^\s"\'<>]*)["\']',
-        r'(?:file|source|src)\s*:\s*["\'](/[^\s"\'<>]+\.(?:m3u8|mp4|webm)[^\s"\'<>]*)["\']',
+        r'(?:file|source|src|video_url|stream_url|hls_url)\s*[:=]\s*["\'](https?:[^\s"\'<>]+\.(?:m3u8|mp4|webm)[^\s"\'<>]*)["\']',
+        r'(?:file|source|src|video_url|stream_url|hls_url)\s*[:=]\s*["\'](/[^\s"\'<>]+\.(?:m3u8|mp4|webm)[^\s"\'<>]*)["\']',
         r'sources\s*:\s*\[([^\]]+)\]',
         r'["\'](https?:[^\s"\'<>]+\.(?:m3u8|mp4|webm)(?:\?[^\s"\'<>]*)?)["\']',
         r'["\'](/[^\s"\'<>]+\.(?:m3u8|mp4|webm)(?:\?[^\s"\'<>]*)?)["\']'
@@ -1252,45 +1386,114 @@ def sniff_video_stream(page_url, depth=0):
             else:
                 _normalize_and_add(matched)
 
-    # e) Dean Edwards JS Blokları
+    # e) Base64 Kodlanmış Akış Deşifresi
+    for b64_url in decode_embedded_base64_streams(raw_html):
+        _normalize_and_add(b64_url)
+
+    # f) Dean Edwards JS Unpacker
     for script_match in re.finditer(r'<script\b[^>]*>(.*?)</script>', raw_html, re.I | re.DOTALL):
         script_body = script_match.group(1)
-        if 'eval(function(p,a,c,k' in script_body or 'p,a,c,k,e' in script_body:
+        if 'p,a,c,k,e' in script_body:
             unpacked = unpack_dean_edwards(script_body)
             if unpacked != script_body:
                 for m in re.finditer(r'["\'](https?:[^\s"\'<>]+\.(?:m3u8|mp4|webm)[^\s"\'<>]*)["\']', unpacked, re.I):
                     _normalize_and_add(m.group(1))
                 for m in re.finditer(r'["\'](/[^\s"\'<>]+\.(?:m3u8|mp4|webm)[^\s"\'<>]*)["\']', unpacked, re.I):
                     _normalize_and_add(m.group(1))
+                for b64_url in decode_embedded_base64_streams(unpacked):
+                    _normalize_and_add(b64_url)
 
-    # Adaylardan birini seç (Öncelik: .m3u8 > .mp4)
+    # g) Dinamik Player Uç Noktası Taraması (AJAX Source Endpoint Probe)
+    ajax_ep_m = re.search(r'(?:baseURL\s*\+\s*)?[\'"]([^\'"]*ajax_sources?\.php[^\'"]*)[\'"]', raw_html, re.I)
+    if not ajax_ep_m:
+        ajax_ep_m = re.search(r'[\'"]([^\'"]*api/sources?[^\'"]*)[\'"]', raw_html, re.I)
+    if ajax_ep_m:
+        ajax_path = ajax_ep_m.group(1)
+        ajax_target_url = urljoin(page_url, ajax_path)
+        vid_m = re.search(r'(?:vid|hash|video_id)\s*[:=]\s*[\'"]([a-zA-Z0-9_-]+)[\'"]', raw_html)
+        vid_code = None
+        if vid_m:
+            vid_code = vid_m.group(1)
+        else:
+            q_vids = parse_qs(urlparse(page_url).query).get('vid')
+            if q_vids:
+                vid_code = q_vids[0]
+
+        if vid_code:
+            try:
+                probe_headers = {
+                    'User-Agent': req_headers['User-Agent'],
+                    'Referer': page_url,
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Origin': f"{urlparse(page_url).scheme}://{urlparse(page_url).netloc}"
+                }
+                api_sess = requests.Session()
+                if resp_cookies:
+                    api_sess.cookies.update(resp_cookies)
+                api_resp = api_sess.post(ajax_target_url, data={'vid': vid_code, 'alternative': 'ankacdn', 'ord': '0'}, headers=probe_headers, timeout=12)
+                if api_resp.status_code != 200 and HAS_CURL_CFFI:
+                    api_cffi = cffi_requests.Session(impersonate='chrome120')
+                    if resp_cookies:
+                        api_cffi.cookies.update(resp_cookies)
+                    api_resp = api_cffi.post(ajax_target_url, data={'vid': vid_code, 'alternative': 'ankacdn', 'ord': '0'}, headers=probe_headers, timeout=12)
+
+                if api_resp.status_code == 200 and api_resp.text:
+                    try:
+                        api_data = api_resp.json()
+                        sources = api_data.get('source') or []
+                        if isinstance(sources, list):
+                            for s_item in sources:
+                                if isinstance(s_item, dict):
+                                    f_url = s_item.get('file') or s_item.get('src')
+                                    lbl = s_item.get('label')
+                                    if f_url:
+                                        _normalize_and_add(f_url, quality_label=lbl)
+                        elif isinstance(sources, str):
+                            _normalize_and_add(sources)
+                    except Exception:
+                        pass
+            except Exception as e:
+                logger.debug(f"Dynamic player endpoint probe exception: {e}")
+
+    # Aday akışlardan en kalitelisini seç (m3u8 öncelikli, mp4 ise yüksek çözünürlük)
     if candidate_streams:
-        chosen = next((c for c in candidate_streams if c['type'] == 'm3u8'), candidate_streams[0])
+        m3u8_streams = [c for c in candidate_streams if c['type'] == 'm3u8']
+        if m3u8_streams:
+            chosen = m3u8_streams[0]
+        else:
+            quality_rank = {'2160p': 6, '1440p': 5, '1080p': 4, '720p': 3, '480p': 2, '360p': 1, '240p': 0}
+            candidate_streams.sort(key=lambda x: quality_rank.get(x.get('quality'), -1), reverse=True)
+            chosen = candidate_streams[0]
+
+        avail_qualities = [c.get('quality') for c in candidate_streams if c.get('quality')]
         return {
             'found': True,
             'title': title or 'Web Video Akışı',
             'thumbnail': thumbnail,
             'direct_link': chosen['url'],
             'stream_type': chosen['type'],
+            'quality': chosen.get('quality') or 'best',
+            'available_qualities': avail_qualities,
             'referer': page_url,
             'headers': {
                 'User-Agent': req_headers['User-Agent'],
-                'Referer': page_url
+                'Referer': page_url,
+                'Origin': f"{urlparse(page_url).scheme}://{urlparse(page_url).netloc}"
             }
         }
 
-    # 3. İkincil Aşama: İframe İncelemesi (yalnızca depth == 0 ise)
+    # 4. İkincil Aşama: İframe İncelemesi (depth == 0 ise)
     if depth == 0:
         iframe_srcs = re.findall(r'<iframe\b[^>]*src=["\'](.*?)["\']', raw_html, re.I)
         valid_iframes = []
         for src in iframe_srcs:
             src = src.strip()
-            if not src or src.startswith('javascript:') or src.startswith('about:'):
+            if not src or src.startswith(('javascript:', 'about:', '#')):
                 continue
             abs_iframe = urljoin(page_url, src)
             if not is_safe_url(abs_iframe):
                 continue
-            if AD_PATTERNS.search(abs_iframe):
+            if TRACKER_FILTER_PATTERNS.search(abs_iframe):
                 continue
             lower_iframe = abs_iframe.lower()
             if any(ign in lower_iframe for ign in ['google.', 'doubleclick.', 'facebook.com', 'twitter.com', 'disqus.com', 'recaptcha']):
@@ -1298,10 +1501,12 @@ def sniff_video_stream(page_url, depth=0):
             if abs_iframe not in valid_iframes:
                 valid_iframes.append(abs_iframe)
 
-        # En fazla ilk 2 geçerli video iframe'ini dene
-        for iframe_url in valid_iframes[:2]:
+        # Video oynatıcı içeren iframe'leri öne al
+        valid_iframes.sort(key=lambda u: 0 if any(k in u.lower() for k in ['embed', 'player', '/v/', 'play', 'video']) else 1)
+
+        for iframe_url in valid_iframes[:3]:
             logger.info(f"Sniffer cascading to iframe (depth=1): {iframe_url}")
-            sub_res = sniff_video_stream(iframe_url, depth=1)
+            sub_res = sniff_video_stream(iframe_url, depth=1, session_cookies=resp_cookies, referer=page_url)
             if sub_res.get('found'):
                 return {
                     'found': True,
@@ -1309,10 +1514,13 @@ def sniff_video_stream(page_url, depth=0):
                     'thumbnail': thumbnail or sub_res.get('thumbnail') or '',
                     'direct_link': sub_res['direct_link'],
                     'stream_type': sub_res['stream_type'],
+                    'quality': sub_res.get('quality') or 'best',
+                    'available_qualities': sub_res.get('available_qualities', []),
                     'referer': iframe_url,
                     'headers': sub_res.get('headers') or {
                         'User-Agent': req_headers['User-Agent'],
-                        'Referer': iframe_url
+                        'Referer': iframe_url,
+                        'Origin': f"{urlparse(iframe_url).scheme}://{urlparse(iframe_url).netloc}"
                     }
                 }
             elif sub_res.get('error') and 'DRM' in sub_res.get('error', ''):
@@ -1349,8 +1557,8 @@ def get_video_info(url, lang='tr', mode=None):
                 'direct_link': sniff_res['direct_link'],
                 'stream_type': sniff_res['stream_type'],
                 'is_sniffed': True,
-                'max_quality': 'best',
-                'available_qualities': [],
+                'max_quality': sniff_res.get('quality') or 'best',
+                'available_qualities': sniff_res.get('available_qualities', []),
                 'extension': 'mp4',
                 'ext': 'mp4'
             }
@@ -1426,6 +1634,24 @@ def get_video_info(url, lang='tr', mode=None):
                 'playlist_id': yt_details['playlist_id']
             }
     except Exception as e:
+        if not is_youtube_url(clean_url):
+            logger.info(f"yt-dlp extract failed ({e}), falling back to universal sniffer: {clean_url}")
+            sniff_res = sniff_video_stream(clean_url)
+            if sniff_res.get('found'):
+                set_to_sniff_cache(clean_url, sniff_res)
+                return {
+                    'title': sniff_res.get('title') or 'Web Video Akışı',
+                    'thumbnail': sniff_res.get('thumbnail') or '',
+                    'duration': 0,
+                    'uploader': 'Web Akışı',
+                    'direct_link': sniff_res['direct_link'],
+                    'stream_type': sniff_res['stream_type'],
+                    'is_sniffed': True,
+                    'max_quality': sniff_res.get('quality') or 'best',
+                    'available_qualities': sniff_res.get('available_qualities', []),
+                    'extension': 'mp4',
+                    'ext': 'mp4'
+                }
         return {'error': str(e)}
 
 
@@ -1637,11 +1863,14 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
             video_format = file_format.lower()
             
             if not is_yt:
-                # Çoklu Platform Format Seçimi:
+                # Çoklu Platform Format Seçimi ve AV-Sync Koruma Kalkanı:
                 ydl_opts = {
-                    'format': 'best[ext=mp4]/best',
+                    'format': 'bestvideo+bestaudio/best[ext=mp4]/best',
                     'outtmpl': temp_file.replace('.tmp', '.%(ext)s'),
                     'merge_output_format': video_format,
+                    'hls_prefer_native': False,
+                    'downloader_args': AV_SYNC_DOWNLOADER_ARGS,
+                    'postprocessor_args': AV_SYNC_POSTPROCESSOR_ARGS,
                     'progress_hooks': [progress_hook],
                     'noprogress': False,
                     'quiet': True,
@@ -1682,10 +1911,17 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
                     'quiet': True,
                     'no_warnings': True,
                 }
-                # MP4: Opus ses Windows oynatıcılarında desteklenmez, AAC'ye dönüştür ve kaliteye göre bitrate uygula
+                # MP4: Opus ses Windows oynatıcılarında desteklenmez, AAC'ye dönüştür, zaman damgalarını hizala
                 if video_format == 'mp4':
                     ydl_opts['postprocessor_args'] = {
-                        'Merger': ['-c:v', 'copy', '-c:a', 'aac', '-b:a', audio_bitrate],
+                        'Merger': [
+                            '-c:v', 'copy',
+                            '-c:a', 'aac',
+                            '-b:a', audio_bitrate,
+                            '-af', 'aresample=async=1000:min_hard_comp=0.100000:first_pts=0',
+                            '-avoid_negative_ts', 'make_zero',
+                            '-fflags', '+genpts+discardcorrupt'
+                        ],
                     }
 
         if sniff_info and sniff_info.get('headers'):
@@ -1724,6 +1960,20 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
         logger.info(f"Download {download_id} paused by user.")
     except Exception as e:
         logger.exception(f"Download error for {download_id}")
+        if not is_yt and not (sniff_info and sniff_info.get('found')):
+            try:
+                fb_res = sniff_video_stream(clean_target_url)
+                if fb_res.get('found') and fb_res.get('direct_link'):
+                    stype = fb_res.get('stream_type')
+                    d_link = fb_res.get('direct_link')
+                    d_title = fb_res.get('title') or 'video'
+                    d_headers = fb_res.get('headers') or {}
+                    if stype == 'mp4':
+                        filename = f"{download_id}.mp4"
+                        return download_direct_stream(download_id, d_link, filename, d_title, headers=d_headers)
+            except Exception as fb_err:
+                logger.warning(f"Download sniffer fallback failed: {fb_err}")
+
         with download_lock:
             download_status[download_id] = {
                 'status': 'error',
