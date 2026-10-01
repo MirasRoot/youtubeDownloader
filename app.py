@@ -1427,15 +1427,23 @@ def sniff_video_stream(page_url, depth=0, session_cookies=None, referer=None):
                     'X-Requested-With': 'XMLHttpRequest',
                     'Origin': f"{urlparse(page_url).scheme}://{urlparse(page_url).netloc}"
                 }
+                probe_payload = {'vid': vid_code}
+                alt_m = re.search(r'(?:get[A-Za-z0-9_]*Player|initPlayer|loadPlayer)\s*\(\s*[^,]+,\s*[\'"]([a-zA-Z0-9_-]+)[\'"]', raw_html)
+                if not alt_m:
+                    alt_m = re.search(r'[\'"]alternative[\'"]\s*:\s*[\'"]([a-zA-Z0-9_-]+)[\'"]', raw_html)
+                if alt_m:
+                    probe_payload['alternative'] = alt_m.group(1)
+                    probe_payload['ord'] = '0'
+
                 api_sess = requests.Session()
                 if resp_cookies:
                     api_sess.cookies.update(resp_cookies)
-                api_resp = api_sess.post(ajax_target_url, data={'vid': vid_code, 'alternative': 'ankacdn', 'ord': '0'}, headers=probe_headers, timeout=12)
+                api_resp = api_sess.post(ajax_target_url, data=probe_payload, headers=probe_headers, timeout=12)
                 if api_resp.status_code != 200 and HAS_CURL_CFFI:
                     api_cffi = cffi_requests.Session(impersonate='chrome120')
                     if resp_cookies:
                         api_cffi.cookies.update(resp_cookies)
-                    api_resp = api_cffi.post(ajax_target_url, data={'vid': vid_code, 'alternative': 'ankacdn', 'ord': '0'}, headers=probe_headers, timeout=12)
+                    api_resp = api_cffi.post(ajax_target_url, data=probe_payload, headers=probe_headers, timeout=12)
 
                 if api_resp.status_code == 200 and api_resp.text:
                     try:
