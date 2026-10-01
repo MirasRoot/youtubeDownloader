@@ -1,7 +1,7 @@
 services:
   youtube-downloader:
     build:
-      context: ./web
+      context: .
       dockerfile: Dockerfile
     container_name: youtube-downloader
     ports:

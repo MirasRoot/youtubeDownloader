@@ -8,15 +8,14 @@ YouTube, TikTok, Twitter / X, Instagram, Bulut Depolama (Gofile vb.), Web Akış
 
 ```text
 youtubeDownloader/
-├── web/
-│   ├── app.py                  # Flask backend API & SSRF korumalı indirme motoru
-│   ├── requirements.txt        # Python bağımlılıkları (Flask, yt-dlp, gunicorn)
-│   ├── Dockerfile              # Docker konteyner tanımı (1 worker, güvenli yapı)
-│   ├── templates/
-│   │   ├── index.html          # YouTube & Evrensel İndirici sekmeli modern arayüz (SPA)
-│   │   └── general.html        # Bağımsız Evrensel İndirici sayfası (/genel)
-│   └── README.md
+├── app.py                      # Flask backend API & SSRF korumalı indirme motoru
+├── templates/
+│   ├── index.html              # YouTube & Evrensel İndirici sekmeli modern arayüz (SPA)
+│   └── general.html            # Bağımsız Evrensel İndirici sayfası (/genel)
+├── requirements.txt            # Python bağımlılıkları (Flask, yt-dlp, gunicorn vb.)
+├── Dockerfile                  # Docker konteyner tanımı (1 worker, güvenli yapı)
 ├── docker-compose.yml          # Tek komutla Docker dağıtımı
+├── .dockerignore               # Docker derleme hariç tutma listesi
 ├── .gitignore                  # Python, ortam ve geçici dosya filtreleri
 └── README.md                   # Ana dokümantasyon
 ```
@@ -78,22 +77,17 @@ youtubeDownloader/
 
 ### Yerel Çalıştırma
 
-1. `web` klasörüne gidin:
-   ```bash
-   cd web
-   ```
-
-2. Bağımlılıkları yükleyin:
+1. Bağımlılıkları yükleyin:
    ```bash
    pip install -r requirements.txt
    ```
 
-3. Sunucuyu başlatın:
+2. Sunucuyu başlatın:
    ```bash
    python app.py
    ```
 
-4. Tarayıcınızda açın:
+3. Tarayıcınızda açın:
    * YouTube & Sekmeli Arayüz: `http://localhost:5000/`
    * Bağımsız Evrensel İndirici: `http://localhost:5000/genel`
 
