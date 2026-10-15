@@ -23,6 +23,7 @@ import hashlib
 import math
 import subprocess
 import zipfile
+import shutil
 
 try:
     from curl_cffi import requests as cffi_requests
@@ -225,8 +226,6 @@ def extract_video_id(url):
 
 
 
-def get_gofile_info(url):
-    """Gofile.io dosya bilgilerini API üzerinden alır"""
 GOFILE_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
 GOFILE_LANGUAGE = 'en-US'
 GOFILE_DEFAULT_SALT = '12af056dacea0b'
@@ -720,8 +719,20 @@ def download_direct_stream(download_id, direct_link, filename, title, headers=No
         if existing_bytes > 0:
             req_headers['Range'] = f"bytes={existing_bytes}-"
 
+    if not is_safe_url(direct_link):
+        with download_lock:
+            download_status[download_id] = {
+                'status': 'error',
+                'error': 'Geçersiz veya engellenmiş doğrudan akış bağlantısı.'
+            }
+        return
+
     try:
         response = requests.get(direct_link, headers=req_headers, stream=True, timeout=20)
+        content_type = response.headers.get('Content-Type', '').lower()
+        if 'text/html' in content_type or 'application/json' in content_type:
+            raise ValueError(f"Geçersiz içerik tipi: {content_type} (Sunucu hata sayfası döndürdü)")
+
         if response.status_code == 206:
             file_mode = 'ab'
             content_range = response.headers.get('Content-Range', '')
@@ -795,13 +806,20 @@ def download_direct_stream(download_id, direct_link, filename, title, headers=No
                                 'eta': eta
                             }
 
+        # 0-byte kontrolü rename öncesi part dosyası üzerinde yapılır
+        if not os.path.exists(part_filepath) or os.path.getsize(part_filepath) == 0:
+            raise IOError("İndirilen geçici dosya bulunamadı veya 0 bayt.")
+
         if os.path.exists(temp_filepath):
             try:
                 os.remove(temp_filepath)
             except OSError:
                 pass
         os.rename(part_filepath, temp_filepath)
-        fix_media_sync_fast(temp_filepath)
+
+        # Sadece video dosyalarında FFmpeg ses senkronizasyonunu çağır
+        if temp_filepath.lower().endswith(('.mp4', '.mkv', '.webm', '.mov', '.avi')):
+            fix_media_sync_fast(temp_filepath)
 
         with download_lock:
             download_status[download_id] = {
@@ -815,6 +833,16 @@ def download_direct_stream(download_id, direct_link, filename, title, headers=No
 
     except Exception as e:
         logger.exception(f"Direct stream download error for {download_id}")
+        if os.path.exists(part_filepath):
+            try:
+                os.remove(part_filepath)
+            except OSError:
+                pass
+        if os.path.exists(temp_filepath):
+            try:
+                os.remove(temp_filepath)
+            except OSError:
+                pass
         with download_lock:
             download_status[download_id] = {
                 'status': 'error',
@@ -823,7 +851,7 @@ def download_direct_stream(download_id, direct_link, filename, title, headers=No
 
 
 def download_gofile(download_id, url, format_type='video', file_format='mp4', quality='best'):
-    """Gofile.io dosya veya klasr indirmesi (Tek dosya dorudan stream, oklu dosya ZIP streaming)"""
+    """Gofile.io dosya veya klasör indirmesi (Tek dosya doğrudan stream, çoklu dosya İki Aşamalı ZIP arşivi)"""
     info = get_gofile_info(url)
     if 'error' in info:
         with download_lock:
@@ -839,10 +867,13 @@ def download_gofile(download_id, url, format_type='video', file_format='mp4', qu
         'User-Agent': GOFILE_USER_AGENT
     }
     if token:
+        wt = get_gofile_wt(token, GOFILE_USER_AGENT, GOFILE_LANGUAGE)
         req_headers['Authorization'] = f"Bearer {token}"
+        req_headers['X-Website-Token'] = wt
+        req_headers['X-BL'] = GOFILE_LANGUAGE
         req_headers['Cookie'] = f"accountToken={token}"
 
-    # 1. Tek dosya durumu -> Asla ZIP yaplmaz, dorudan orijinal formatnda indirilir!
+    # 1. Tek dosya durumu -> Asla ZIP yapılmaz, doğrudan orijinal formatında indirilir!
     if len(files) == 1:
         file_item = files[0]
         direct_link = file_item.get('link')
@@ -850,14 +881,14 @@ def download_gofile(download_id, url, format_type='video', file_format='mp4', qu
             with download_lock:
                 download_status[download_id] = {
                     'status': 'error',
-                    'error': 'Gofile dorudan indirme balants bulunamad.'
+                    'error': 'Gofile doğrudan indirme bağlantısı bulunamadı.'
                 }
             return
         filename = file_item.get('name', 'gofile_file')
         download_direct_stream(download_id, direct_link, filename, filename, headers=req_headers, expected_total=file_item.get('size', 0))
         return
 
-    # 2. oklu Dosya / Klasr Durumu -> ZIP Streaming ile dorudan arivleme
+    # 2. Çoklu Dosya / Klasör Durumu -> İki Aşamalı (Staging) Güvenli ZIP Mimarisi
     title = info.get('folder_name') or info.get('title', 'gofile_archive')
     safe_title = re.sub(r'[\\/*?:"<>|]', "", title).strip() or "gofile_archive"
     zip_filename = f"{safe_title}.zip" if not safe_title.lower().endswith('.zip') else safe_title
@@ -865,150 +896,250 @@ def download_gofile(download_id, url, format_type='video', file_format='mp4', qu
     temp_dir = tempfile.gettempdir()
     temp_filepath = os.path.join(temp_dir, f"{download_id}.zip")
     part_filepath = os.path.join(temp_dir, f"{download_id}.zip.part")
+    staging_dir = os.path.join(temp_dir, f"gofile_stage_{download_id}")
 
     total_all_bytes = sum(f.get('size', 0) for f in files)
     downloaded_all_bytes = 0
     total_files = len(files)
+    staged_files = []
     failed_files = []
+
+    # Disk alanı ön kontrolü (DoS ve disk taşması koruması)
+    try:
+        free_space = shutil.disk_usage(temp_dir).free
+        if total_all_bytes > 0 and free_space < (total_all_bytes * 1.5):
+            with download_lock:
+                download_status[download_id] = {
+                    'status': 'error',
+                    'error': f'Yetersiz disk alanı. Gerekli: {format_file_size(int(total_all_bytes * 1.5))}, Mevcut: {format_file_size(free_space)}'
+                }
+            return
+    except Exception:
+        pass
 
     start_time = time.time()
     last_update_time = 0
     speed_window = []
 
     try:
-        # Eski geici part dosyas varsa temizle
+        # Eski geçici part ve staging dizini varsa temizle
         if os.path.exists(part_filepath):
             try:
                 os.remove(part_filepath)
             except OSError:
                 pass
+        if os.path.exists(staging_dir):
+            try:
+                shutil.rmtree(staging_dir, ignore_errors=True)
+            except Exception:
+                pass
+        os.makedirs(staging_dir, exist_ok=True)
+
+        # =========================================================================
+        # 1. AŞAMA: Dosyaları Geçici Alana İndirme ve Doğrulama (Staging)
+        # =========================================================================
+        for idx, f_info in enumerate(files, 1):
+            if download_id in stop_events and stop_events[download_id].is_set():
+                logger.info(f"Gofile zip download {download_id} cancelled by user.")
+                with download_lock:
+                    download_status[download_id] = {
+                        'status': 'paused',
+                        'percent': round((downloaded_all_bytes / total_all_bytes * 100), 2) if total_all_bytes > 0 else 0,
+                        'downloaded': downloaded_all_bytes,
+                        'total': total_all_bytes
+                    }
+                return
+
+            f_name = f_info.get('name') or f"file_{idx}"
+            raw_path = f_info.get('path') or f_name
+            # Path traversal ve Zip Slip koruması (Windows sürücü harfleri ve ADS temizliği)
+            norm_path = os.path.normpath(raw_path).replace('\\', '/')
+            clean_parts = []
+            for part in norm_path.split('/'):
+                if part and part != '..':
+                    sanitized_part = re.sub(r'^[a-zA-Z]:|[<>:"|?*]', '', part).strip()
+                    if sanitized_part and sanitized_part != '..':
+                        clean_parts.append(sanitized_part)
+            clean_arcname = '/'.join(clean_parts) or f"file_{idx}"
+
+            f_link = f_info.get('link')
+            f_size = f_info.get('size', 0)
+
+            # SSRF ve geçersiz URL kontrolü
+            if not f_link or not is_safe_url(f_link):
+                failed_files.append((clean_arcname, "Geçersiz veya engellenmiş indirme bağlantısı"))
+                continue
+
+            success = False
+            last_err = ""
+            stage_file_path = os.path.join(staging_dir, f"stg_{idx}.tmp")
+
+            for attempt in range(3):
+                if download_id in stop_events and stop_events[download_id].is_set():
+                    break
+
+                if os.path.exists(stage_file_path):
+                    try:
+                        os.remove(stage_file_path)
+                    except OSError:
+                        pass
+
+                bytes_this_file_before = downloaded_all_bytes
+                bytes_downloaded_in_attempt = 0
+
+                try:
+                    file_req_headers = dict(req_headers)
+                    resp = requests.get(f_link, headers=file_req_headers, stream=True, timeout=25)
+
+                    if resp.status_code == 200:
+                        content_type = resp.headers.get('Content-Type', '').lower()
+                        if 'text/html' in content_type or 'application/json' in content_type:
+                            raise ValueError(f"Geçersiz içerik tipi: {content_type} (CDN hata sayfası döndü)")
+
+                        with open(stage_file_path, 'wb') as sf:
+                            for chunk in resp.iter_content(chunk_size=128 * 1024):
+                                if download_id in stop_events and stop_events[download_id].is_set():
+                                    raise DownloadCancelled("CANCELLED")
+                                if chunk:
+                                    sf.write(chunk)
+                                    chunk_len = len(chunk)
+                                    bytes_downloaded_in_attempt += chunk_len
+                                    downloaded_all_bytes += chunk_len
+
+                                    now = time.time()
+                                    if now - last_update_time >= 0.25:
+                                        last_update_time = now
+                                        percent = min((downloaded_all_bytes / total_all_bytes * 90.0), 90.0) if total_all_bytes > 0 else 0
+                                        speed_window.append((now, downloaded_all_bytes))
+                                        speed_window = [p for p in speed_window if now - p[0] <= 2.0]
+                                        if len(speed_window) > 1:
+                                            dt = speed_window[-1][0] - speed_window[0][0]
+                                            db = speed_window[-1][1] - speed_window[0][1]
+                                            speed = db / dt if dt > 0 else 0
+                                        else:
+                                            speed = downloaded_all_bytes / (now - start_time) if (now - start_time) > 0 else 0
+
+                                        eta = int((total_all_bytes - downloaded_all_bytes) / speed) if speed > 0 and total_all_bytes > downloaded_all_bytes else 0
+                                        with download_lock:
+                                            download_status[download_id] = {
+                                                'status': 'downloading',
+                                                'percent': round(percent, 2),
+                                                'downloaded': downloaded_all_bytes,
+                                                'total': total_all_bytes,
+                                                'speed': speed,
+                                                'eta': eta,
+                                                'file_current': f"Aşama 1/2 ({idx}/{total_files}): {f_name}"
+                                            }
+
+                        # İndirme sonrası dosya varlık ve boyut denetimi
+                        file_size_on_disk = os.path.getsize(stage_file_path) if os.path.exists(stage_file_path) else 0
+                        if file_size_on_disk == 0:
+                            raise IOError("İndirilen dosya 0 bayt (boş dosya).")
+                        if f_size > 0 and file_size_on_disk < (f_size * 0.95):
+                            raise IOError(f"Eksik indirme: Beklenen {f_size} bayt, inen {file_size_on_disk} bayt")
+
+                        staged_files.append((stage_file_path, clean_arcname))
+                        success = True
+                        break
+                    else:
+                        last_err = f"HTTP {resp.status_code}"
+                        time.sleep(1)
+                except DownloadCancelled:
+                    raise
+                except Exception as err:
+                    last_err = str(err)
+                    downloaded_all_bytes = bytes_this_file_before
+                    if os.path.exists(stage_file_path):
+                        try:
+                            os.remove(stage_file_path)
+                        except OSError:
+                            pass
+                    time.sleep(1)
+
+            if not success:
+                logger.warning(f"Gofile zip: dosya indirilemedi ({clean_arcname}): {last_err}")
+                failed_files.append((clean_arcname, last_err))
+
+        # İptal kontrolü
+        if download_id in stop_events and stop_events[download_id].is_set():
+            with download_lock:
+                download_status[download_id] = {
+                    'status': 'paused',
+                    'percent': round((downloaded_all_bytes / total_all_bytes * 100), 2) if total_all_bytes > 0 else 0,
+                    'downloaded': downloaded_all_bytes,
+                    'total': total_all_bytes
+                }
+            return
+
+        # Hiçbir dosya doğrulanamadıysa hata ver
+        if not staged_files:
+            with download_lock:
+                download_status[download_id] = {
+                    'status': 'error',
+                    'error': 'Klasördeki dosyaların hiçbiri indirilemedi veya doğrulanamadı.'
+                }
+            return
+
+        # =========================================================================
+        # 2. AŞAMA: Sadece Doğrulanmış Sağlam Dosyalarla ZIP Arşivi Paketleme
+        # =========================================================================
+        with download_lock:
+            download_status[download_id] = {
+                'status': 'downloading',
+                'percent': 95.0,
+                'downloaded': downloaded_all_bytes,
+                'total': total_all_bytes,
+                'speed': 0,
+                'eta': 0,
+                'file_current': f"Aşama 2/2: ZIP arşivi paketleniyor ({len(staged_files)} dosya)..."
+            }
 
         with zipfile.ZipFile(part_filepath, 'w', compression=zipfile.ZIP_STORED, allowZip64=True) as zf:
-            for idx, f_info in enumerate(files, 1):
-                # ptal / Durdurma kontrol
-                if download_id in stop_events and stop_events[download_id].is_set():
-                    logger.info(f"Gofile zip download {download_id} cancelled by user.")
-                    with download_lock:
-                        download_status[download_id] = {
-                            'status': 'paused',
-                            'percent': round((downloaded_all_bytes / total_all_bytes * 100), 2) if total_all_bytes > 0 else 0,
-                            'downloaded': downloaded_all_bytes,
-                            'total': total_all_bytes
-                        }
-                    return
-
-                f_name = f_info.get('name')
-                f_path = f_info.get('path') or f_name
-                f_link = f_info.get('link')
-                f_size = f_info.get('size', 0)
-
-                if not f_link:
-                    failed_files.append((f_path, "ndirme balants yok"))
-                    continue
-
-                # Dosyay stream ederek dorudan ZIP arivine yaz (3 tekrar hakk)
-                success = False
-                last_err = ""
-                for attempt in range(3):
-                    if download_id in stop_events and stop_events[download_id].is_set():
-                        break
+            for s_path, arcname in staged_files:
+                if os.path.exists(s_path):
+                    zf.write(s_path, arcname=arcname)
+                    # Diskte çift yer tutulmasını önlemek için yazılan geçici parçayı hemen sil
                     try:
-                        file_req_headers = dict(req_headers)
-                        resp = requests.get(f_link, headers=file_req_headers, stream=True, timeout=25)
-                        if resp.status_code == 200:
-                            with zf.open(f_path, 'w', force_zip64=True) as dest_f:
-                                for chunk in resp.iter_content(chunk_size=128 * 1024):
-                                    if download_id in stop_events and stop_events[download_id].is_set():
-                                        raise DownloadCancelled("CANCELLED")
-                                    if chunk:
-                                        dest_f.write(chunk)
-                                        downloaded_all_bytes += len(chunk)
+                        os.remove(s_path)
+                    except OSError:
+                        pass
 
-                                        now = time.time()
-                                        if now - last_update_time >= 0.25:
-                                            last_update_time = now
-                                            percent = min((downloaded_all_bytes / total_all_bytes * 100), 99.5) if total_all_bytes > 0 else 0
-                                            speed_window.append((now, downloaded_all_bytes))
-                                            speed_window = [p for p in speed_window if now - p[0] <= 2.0]
-                                            if len(speed_window) > 1:
-                                                dt = speed_window[-1][0] - speed_window[0][0]
-                                                db = speed_window[-1][1] - speed_window[0][1]
-                                                speed = db / dt if dt > 0 else 0
-                                            else:
-                                                speed = downloaded_all_bytes / (now - start_time) if (now - start_time) > 0 else 0
-
-                                            eta = int((total_all_bytes - downloaded_all_bytes) / speed) if speed > 0 and total_all_bytes > downloaded_all_bytes else 0
-                                            with download_lock:
-                                                download_status[download_id] = {
-                                                    'status': 'downloading',
-                                                    'percent': round(percent, 2),
-                                                    'downloaded': downloaded_all_bytes,
-                                                    'total': total_all_bytes,
-                                                    'speed': speed,
-                                                    'eta': eta,
-                                                    'file_current': f"{idx}/{total_files}: {f_name}"
-                                                }
-                            success = True
-                            break
-                        else:
-                            last_err = f"HTTP {resp.status_code}"
-                            time.sleep(1)
-                    except DownloadCancelled:
-                        raise
-                    except Exception as err:
-                        last_err = str(err)
-                        time.sleep(1)
-
-                if not success:
-                    logger.warning(f"Gofile zip: dosya indirilemedi ({f_path}): {last_err}")
-                    failed_files.append((f_path, last_err))
-
-            # Baarsz dosyalar varsa ZIP iine rapor metni ekle (Kalanlar kurtarlr!)
             if failed_files:
                 report_lines = [
-                    "MediaHub Gofile ndirici - Bilgilendirme Raporu",
+                    "MediaHub Gofile İndirici - Bilgilendirme Raporu",
                     "=" * 50,
-                    f"Toplam {total_files} dosyadan {len(failed_files)} tanesi sunucu/a hatas nedeniyle indirilemedi:",
+                    f"Toplam {total_files} dosyadan {len(failed_files)} tanesi sunucu/ağ hatası nedeniyle indirilemedi:",
                     ""
                 ]
                 for f_p, reason in failed_files:
                     report_lines.append(f"- {f_p} (Hata: {reason})")
                 report_lines.append("")
-                report_lines.append(f"Kalan {total_files - len(failed_files)} dosya baaryla bu ZIP arivine eklenmitir.")
+                report_lines.append(f"Kalan {len(staged_files)} dosya başarıyla bu ZIP arşivine eklenmiştir.")
                 report_text = "\r\n".join(report_lines)
-                with zf.open("INDIRILEMEYEN_DOSYALAR.txt", 'w') as err_f:
-                    err_f.write(report_text.encode('utf-8'))
+                zf.writestr("INDIRILEMEYEN_DOSYALAR.txt", report_text.encode('utf-8'))
 
-        # ptal kontrol
+        # İptal kontrolü
         if download_id in stop_events and stop_events[download_id].is_set():
-            if os.path.exists(part_filepath):
-                try:
-                    os.remove(part_filepath)
-                except OSError:
-                    pass
-            return
-
-        # Hibir dosya indirilemediyse hata ver
-        if len(failed_files) == total_files:
-            if os.path.exists(part_filepath):
-                try:
-                    os.remove(part_filepath)
-                except OSError:
-                    pass
             with download_lock:
                 download_status[download_id] = {
-                    'status': 'error',
-                    'error': 'Klasrdeki dosyalarn hibiri indirilemedi.'
+                    'status': 'paused',
+                    'percent': round((downloaded_all_bytes / total_all_bytes * 100), 2) if total_all_bytes > 0 else 0,
+                    'downloaded': downloaded_all_bytes,
+                    'total': total_all_bytes
                 }
             return
 
-        # Tamamland: part dosyasn hedef dosyaya ta
+        # Tamamlandı: part dosyasını hedef dosyaya taşı
         if os.path.exists(temp_filepath):
             try:
                 os.remove(temp_filepath)
             except OSError:
                 pass
         os.rename(part_filepath, temp_filepath)
+
+        # Oluşan ZIP arşivini kontrol et
+        if not os.path.exists(temp_filepath) or os.path.getsize(temp_filepath) == 0:
+            raise IOError("Oluşturulan ZIP arşivi diskte bulunamadı veya 0 bayt.")
 
         with download_lock:
             download_status[download_id] = {
@@ -1018,27 +1149,39 @@ def download_gofile(download_id, url, format_type='video', file_format='mp4', qu
                 'filepath': temp_filepath,
                 'title': zip_filename
             }
-        logger.info(f"Gofile zip download {download_id} completed: {temp_filepath} ({total_files} files)")
+        logger.info(f"Gofile zip download {download_id} completed: {temp_filepath} ({len(staged_files)}/{total_files} files staged)")
 
     except DownloadCancelled:
         logger.info(f"Gofile zip download {download_id} cancelled.")
-        if os.path.exists(part_filepath):
-            try:
-                os.remove(part_filepath)
-            except OSError:
-                pass
+        with download_lock:
+            download_status[download_id] = {
+                'status': 'paused',
+                'percent': round((downloaded_all_bytes / total_all_bytes * 100), 2) if total_all_bytes > 0 else 0,
+                'downloaded': downloaded_all_bytes,
+                'total': total_all_bytes
+            }
     except Exception as e:
         logger.exception(f"Gofile zip download error for {download_id}")
-        if os.path.exists(part_filepath):
-            try:
-                os.remove(part_filepath)
-            except OSError:
-                pass
         with download_lock:
             download_status[download_id] = {
                 'status': 'error',
-                'error': f'Ariv oluturulurken bir hata olutu: {str(e)}'
+                'error': f'Arşiv oluşturulurken bir hata oluştu: {str(e)}'
             }
+    finally:
+        # Hata veya iptal durumunda yarım part dosyasını temizle
+        if download_status.get(download_id, {}).get('status') != 'completed':
+            if os.path.exists(part_filepath):
+                try:
+                    os.remove(part_filepath)
+                except OSError:
+                    pass
+        # Staging geçici dizinini her durumda temizle
+        if os.path.exists(staging_dir):
+            try:
+                shutil.rmtree(staging_dir, ignore_errors=True)
+            except Exception:
+                pass
+
 
 
 def download_custom_stream(download_id, url, format_type='video', file_format='mp4', quality='best'):
@@ -2080,6 +2223,8 @@ def get_info():
         info.setdefault('has_both', yt_details['has_both'])
         info.setdefault('video_id', yt_details['video_id'])
         info.setdefault('playlist_id', yt_details['playlist_id'])
+        # Token güvenliği: Sunucu token'ı asla JSON yanıtıyla istemciye sızdırılmamalıdır
+        info.pop('token', None)
     
     return jsonify(info)
 
