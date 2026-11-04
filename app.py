@@ -24,6 +24,10 @@ import math
 import subprocess
 import zipfile
 import shutil
+import glob
+from requests.adapters import HTTPAdapter
+from urllib3.connection import HTTPConnection, HTTPSConnection
+from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 
 try:
     from curl_cffi import requests as cffi_requests
@@ -64,7 +68,127 @@ logging.basicConfig(level=logging.INFO, format='[%(asctime)s] %(levelname)s: %(m
 logger = logging.getLogger('downloader')
 
 app = Flask(__name__)
-CORS(app)
+
+
+def get_bind_host():
+    """Sunucunun bağlanacağı adres. Varsayılan 0.0.0.0 (yerel ağdaki cihazlar erişebilsin); HOST env ile değiştirilebilir."""
+    return (os.getenv('HOST') or '0.0.0.0').strip() or '0.0.0.0'
+
+
+def is_unspecified_host(host):
+    """HOST tüm arayüzleri bağlıyor mu ('', '::', '[::]', '0.0.0.0', '0:0:0:0:0:0:0:0' ...)."""
+    h = (host or '').strip()
+    if h.startswith('[') and h.endswith(']'):
+        h = h[1:-1]
+    if not h:
+        return True
+    try:
+        return ipaddress.ip_address(h).is_unspecified
+    except ValueError:
+        return False
+
+
+_PRIVATE_NETWORKS = [ipaddress.ip_network(n) for n in (
+    '127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16',
+    '::1/128', 'fc00::/7', 'fe80::/10')]
+
+
+def _is_private_or_loopback_ip(value):
+    """IP loopback, özel ağ (RFC1918), link-local veya ULA (fc00::/7) mı."""
+    try:
+        ip = ipaddress.ip_address((value or '').strip().strip('[]'))
+    except ValueError:
+        return False
+    if ip.version == 6 and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return any(ip in net for net in _PRIVATE_NETWORKS)
+
+
+_LOCAL_ORIGIN_HOST_RE = (r'(?:localhost|127\.0\.0\.1|\[::1\]|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}'
+                         r'|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|169\.254(?:\.\d{1,3}){2})')
+
+
+def _local_origin_regex():
+    port = re.escape(os.getenv('PORT', '5000'))
+    return r'^https?://' + _LOCAL_ORIGIN_HOST_RE + ':' + port + '$'
+
+
+def _extra_cors_origins():
+    extra = []
+    for o in (os.getenv('CORS_ORIGINS') or '').split(','):
+        o = o.strip().rstrip('/')
+        if o and o != '*' and o not in extra:
+            extra.append(o)
+    return extra
+
+
+def get_cors_origins():
+    """CORS için izinli origin kuralları: localhost/127.0.0.1 ve özel ağ IP literal'i origin'leri (PORT env portu, regex) + isteğe bağlı CORS_ORIGINS (virgülle)."""
+    return [_local_origin_regex()] + _extra_cors_origins()
+
+
+def is_origin_allowed(origin):
+    """Origin başlığı CORS kurallarına uyuyor mu."""
+    origin = (origin or '').strip().rstrip('/')
+    if not origin:
+        return False
+    return bool(re.match(_local_origin_regex(), origin)) or origin in _extra_cors_origins()
+
+
+def _env_list(name):
+    return [x.strip().lower() for x in (os.getenv(name) or '').split(',') if x.strip()]
+
+
+def is_host_allowed(host_header):
+    """Host başlığı (DNS rebinding savunması): localhost, özel IP literal'i, tek etiketli ad, *.local/.lan/.home.arpa veya ALLOWED_HOSTS. Port karşılaştırılmaz."""
+    try:
+        hostname = urlparse('//' + (host_header or '').strip()).hostname
+    except ValueError:
+        return False
+    if not hostname:
+        return False
+    hostname = hostname.lower().rstrip('.')
+    if not hostname:
+        return False
+    if hostname == 'localhost' or hostname.endswith('.localhost'):
+        return True
+    try:
+        ipaddress.ip_address(hostname)
+        if _is_private_or_loopback_ip(hostname):
+            return True
+    except ValueError:
+        if '.' not in hostname:
+            return True
+        if hostname.endswith(('.local', '.lan', '.home.arpa')):
+            return True
+    for allowed in _env_list('ALLOWED_HOSTS'):
+        try:
+            allowed = urlparse('//' + allowed).hostname or allowed
+        except ValueError:
+            pass
+        if hostname == allowed.rstrip('.'):
+            return True
+    return False
+
+
+@app.before_request
+def enforce_local_access():
+    """Erişim kontrolü: yalnızca yerel/özel ağ istemcileri, güvenilir Host, çapraz-site durum değiştiren isteklerin engeli."""
+    if os.getenv('ALLOW_PUBLIC_CLIENTS', '').strip() != '1':
+        # X-Forwarded-For'a güvenilmez; yalnızca doğrudan bağlantı adresi.
+        if not _is_private_or_loopback_ip(request.remote_addr or ''):
+            return jsonify({'error': 'Erişim engellendi'}), 403
+    if not is_host_allowed(request.host):
+        return jsonify({'error': 'Geçersiz Host başlığı'}), 403
+    if request.method not in ('GET', 'HEAD', 'OPTIONS'):
+        origin = request.headers.get('Origin')
+        if origin:
+            same_host = urlparse(origin).netloc.lower() == (request.host or '').lower()
+            if not (same_host or is_origin_allowed(origin)):
+                return jsonify({'error': 'Geçersiz Origin'}), 403
+
+
+CORS(app, origins=get_cors_origins())
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16 MB payload sınırı
 
 # İndirme durumları ve kuyruğu
@@ -76,6 +200,34 @@ download_lock = threading.Lock()
 
 # YouTube Data API v3 için (opsiyonel - arama için)
 YOUTUBE_API_KEY = os.getenv('YOUTUBE_API_KEY', '')
+
+
+SNIFF_MAX_BYTES = 3 * 1024 * 1024  # sniffer sayfa gövdesi üst sınırı
+MAX_DOWNLOAD_BYTES = 500 * 1024 * 1024  # yt-dlp indirmeleri için dosya boyutu üst sınırı
+MAX_CONCURRENT_DOWNLOADS = 3
+download_slots = threading.BoundedSemaphore(MAX_CONCURRENT_DOWNLOADS)
+
+
+def _ip_blocked(ip):
+    """IP adresi iç ağ / yerel / ayrılmış bir aralıktaysa True döner (CGNAT 100.64/10 ve 0.0.0.0 dahil)."""
+    try:
+        if isinstance(ip, str):
+            ip = ipaddress.ip_address(ip.split('%')[0])
+        if ip.version == 6:
+            # IPv4 gömülü IPv6 biçimleri: ::ffff:a.b.c.d, 6to4 (2002::/16), NAT64 (64:ff9b::/96)
+            if ip.ipv4_mapped is not None:
+                ip = ip.ipv4_mapped
+            elif ip.sixtofour is not None:
+                ip = ip.sixtofour
+            elif ip in ipaddress.ip_network('64:ff9b::/96'):
+                ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        return bool(
+            not ip.is_global
+            or ip.is_loopback or ip.is_private or ip.is_link_local
+            or ip.is_reserved or ip.is_multicast or ip.is_unspecified
+        )
+    except ValueError:
+        return True  # çözümlenemeyen adres: güvenli tarafta kal
 
 
 def is_safe_url(url):
@@ -93,13 +245,283 @@ def is_safe_url(url):
         if not addr_info:
             return False
         for family, socktype, proto, canonname, sockaddr in addr_info:
-            ip_str = sockaddr[0]
-            ip = ipaddress.ip_address(ip_str)
-            if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            if _ip_blocked(sockaddr[0]):
                 return False
         return True
     except Exception:
         return False
+
+
+class UnsafeURLError(requests.exceptions.RequestException):
+    """İstek zincirinde güvenli olmayan bir URL/IP'ye rastlandı."""
+
+
+class _BlockedPeerError(OSError):
+    pass
+
+
+def _has_blocked_peer(exc):
+    """Hata zincirinde (__cause__/__context__/args/reason) _BlockedPeerError var mı."""
+    seen = set()
+    stack = [exc]
+    while stack:
+        e = stack.pop()
+        if not isinstance(e, BaseException) or id(e) in seen:
+            continue
+        seen.add(id(e))
+        if isinstance(e, _BlockedPeerError):
+            return True
+        stack.extend((e.__cause__, e.__context__, getattr(e, 'reason', None)))
+        stack.extend(x for x in getattr(e, 'args', ()) if isinstance(x, BaseException))
+    return False
+
+
+def _verify_connected_peer(sock):
+    """Bağlantı kurulduktan sonra gerçek peer IP'yi doğrular (DNS rebinding azaltımı)."""
+    try:
+        peer = sock.getpeername()[0]
+    except OSError:
+        return
+    if _ip_blocked(peer):
+        try:
+            sock.close()
+        except OSError:
+            pass
+        raise _BlockedPeerError('BLOCKED_PEER: bağlantı engellenmiş bir IP adresine kuruldu')
+
+
+class _SafeHTTPConnection(HTTPConnection):
+    def _new_conn(self):
+        sock = super()._new_conn()
+        _verify_connected_peer(sock)
+        return sock
+
+
+class _SafeHTTPSConnection(HTTPSConnection):
+    def _new_conn(self):
+        # TLS el sıkışması bu soket üzerinde bundan sonra yapılır; SNI/sertifika doğrulaması
+        # hostname ile normal şekilde çalışır (IP'ye pinleme yapılmaz).
+        sock = super()._new_conn()
+        _verify_connected_peer(sock)
+        return sock
+
+
+class _SafeHTTPPool(HTTPConnectionPool):
+    ConnectionCls = _SafeHTTPConnection
+
+
+class _SafeHTTPSPool(HTTPSConnectionPool):
+    ConnectionCls = _SafeHTTPSConnection
+
+
+class _SafeAdapter(HTTPAdapter):
+    def init_poolmanager(self, *args, **kwargs):
+        super().init_poolmanager(*args, **kwargs)
+        self.poolmanager.pool_classes_by_scheme = {'http': _SafeHTTPPool, 'https': _SafeHTTPSPool}
+
+
+_REDIRECT_CODES = (301, 302, 303, 307, 308)
+
+
+def _next_redirect_headers(headers, old_url, new_url):
+    """Host değişirse kimlik bilgisi taşıyan başlıkları düşür."""
+    if (urlparse(old_url).hostname or '').lower() != (urlparse(new_url).hostname or '').lower():
+        return {k: v for k, v in headers.items() if k.lower() not in ('authorization', 'cookie', 'proxy-authorization')}
+    return headers
+
+
+def safe_request(method, url, max_redirects=5, session=None, **kw):
+    """
+    SSRF-güvenli istek: yönlendirmeleri elle takip eder, her adımda is_safe_url uygular ve
+    TCP bağlantısı kurulduktan sonra peer IP'yi doğrular.
+    Bilinen limitler: HTTP(S)_PROXY kullanılıyorsa peer kontrolü proxy'ye uygulanır (hedef IP'ye değil);
+    bağlantı havuzundaki yeniden kullanılan bir bağlantı için peer kontrolü yeniden yapılmaz;
+    is_safe_url ile bağlantı arasında DNS cevabı değişirse yalnızca peer kontrolü yakalar.
+    """
+    kw.pop('allow_redirects', None)
+    own_session = session is None
+    sess = requests.Session() if own_session else session
+    # Dışarıdan verilen oturumda güvenli adapter zaten bağlıysa tekrar mount etme
+    if not (isinstance(sess.adapters.get('http://'), _SafeAdapter)
+            and isinstance(sess.adapters.get('https://'), _SafeAdapter)):
+        adapter = _SafeAdapter()
+        sess.mount('http://', adapter)
+        sess.mount('https://', adapter)
+    headers = dict(kw.pop('headers', None) or {})
+    current = url
+    try:
+        for _ in range(max_redirects + 1):
+            if not is_safe_url(current):
+                raise UnsafeURLError(f'Güvenli olmayan URL engellendi: {current}')
+            try:
+                resp = sess.request(method, current, headers=headers, allow_redirects=False, **kw)
+            except requests.exceptions.ConnectionError as e:
+                if _has_blocked_peer(e) or 'BLOCKED_PEER' in str(e):
+                    raise UnsafeURLError('Engellenmiş IP adresine bağlantı reddedildi') from e
+                raise
+            location = resp.headers.get('Location')
+            if resp.status_code in _REDIRECT_CODES and location:
+                nxt = urljoin(current, location)
+                resp.close()
+                headers = _next_redirect_headers(headers, current, nxt)
+                if resp.status_code in (301, 302, 303) and method.upper() not in ('GET', 'HEAD'):
+                    # Tarayıcı davranışı: POST -> GET, gövdeyi at
+                    method = 'GET'
+                    for k in ('data', 'json', 'files'):
+                        kw.pop(k, None)
+                current = nxt
+                continue
+            return resp
+        raise requests.exceptions.TooManyRedirects(f'Çok fazla yönlendirme (>{max_redirects})')
+    finally:
+        if own_session:
+            # Kullanımdaki (akışlı) bağlantılar havuzda olmadığından yalnızca boştaki bağlantılar kapanır
+            sess.close()
+
+
+def safe_get(url, max_redirects=5, **kw):
+    """SSRF-güvenli requests.get karşılığı (bkz. safe_request)."""
+    return safe_request('GET', url, max_redirects=max_redirects, **kw)
+
+
+def safe_cffi_get(sess, url, max_redirects=5, **kw):
+    """curl_cffi oturumu için elle yönlendirme takibi; her adımda is_safe_url uygulanır.
+    Not: curl_cffi için bağlantı sonrası peer IP kontrolü yoktur (yalnızca adım başı DNS kontrolü)."""
+    kw.pop('allow_redirects', None)
+    headers = dict(kw.pop('headers', None) or {})
+    current = url
+    for _ in range(max_redirects + 1):
+        if not is_safe_url(current):
+            raise UnsafeURLError(f'Güvenli olmayan URL engellendi: {current}')
+        resp = sess.get(current, headers=headers, allow_redirects=False, **kw)
+        location = resp.headers.get('Location')
+        if resp.status_code in _REDIRECT_CODES and location:
+            nxt = urljoin(current, location)
+            headers = _next_redirect_headers(headers, current, nxt)
+            current = nxt
+            continue
+        return resp
+    raise requests.exceptions.TooManyRedirects(f'Çok fazla yönlendirme (>{max_redirects})')
+
+
+def safe_cffi_post(sess, url, max_redirects=5, **kw):
+    """curl_cffi POST için elle yönlendirme takibi; her adımda is_safe_url uygulanır.
+    301/302/303 sonrası istek GET'e çevrilir ve gövde atılır; 307/308'de POST korunur."""
+    kw.pop('allow_redirects', None)
+    headers = dict(kw.pop('headers', None) or {})
+    method = 'POST'
+    current = url
+    for _ in range(max_redirects + 1):
+        if not is_safe_url(current):
+            raise UnsafeURLError(f'Güvenli olmayan URL engellendi: {current}')
+        if method == 'POST':
+            resp = sess.post(current, headers=headers, allow_redirects=False, **kw)
+        else:
+            resp = sess.get(current, headers=headers, allow_redirects=False, timeout=kw.get('timeout'))
+        location = resp.headers.get('Location')
+        if resp.status_code in _REDIRECT_CODES and location:
+            nxt = urljoin(current, location)
+            headers = _next_redirect_headers(headers, current, nxt)
+            if resp.status_code in (301, 302, 303):
+                method = 'GET'
+                kw = {k: v for k, v in kw.items() if k not in ('data', 'json', 'files')}
+            current = nxt
+            continue
+        return resp
+    raise requests.exceptions.TooManyRedirects(f'Çok fazla yönlendirme (>{max_redirects})')
+
+
+def validate_input_url(url):
+    """
+    Girişte yt-dlp'ye verilecek URL için yönlendirme zincirini çözüp son URL'yi de doğrular.
+    Dönüş: (True, None) veya (False, hata_mesajı).
+    Sınırlama: yt-dlp indirme sırasında kendi içinde (extractor mantığı, iframe, API çağrıları) başka
+    adreslere yönlenebilir ve kendi HTTP yığınını kullanır; bu ön kontrol onu kapsamaz.
+    Ayrıca kontrol anındaki DNS cevabı ile yt-dlp'nin sonraki çözümlemesi farklı olabilir (TOCTOU).
+    """
+    if not is_safe_url(url):
+        return False, 'Geçersiz veya engellenmiş URL'
+    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36'}
+    try:
+        resp = None
+        try:
+            resp = safe_request('HEAD', url, headers=headers, timeout=8)
+            if resp.status_code in (405, 501):
+                resp.close()
+                resp = None
+        except UnsafeURLError:
+            raise
+        except requests.exceptions.RequestException:
+            resp = None
+        if resp is None:
+            resp = safe_request('GET', url, headers=headers, timeout=8, stream=True)
+        final_url = resp.url
+        resp.close()
+        if not is_safe_url(final_url):
+            return False, 'Geçersiz veya engellenmiş URL'
+        return True, None
+    except UnsafeURLError:
+        return False, 'Geçersiz veya engellenmiş URL (yönlendirme)'
+    except (requests.exceptions.Timeout, requests.exceptions.SSLError, requests.exceptions.ConnectionError) as e:
+        # Fail-open: uygulama yerelde, tek kullanıcı için çalışıyor; meşru siteler yavaş, sertifika/bağlantı
+        # açısından sorunlu olabilir ve ön doğrulama bunları engellememeli. SSRF koruması is_safe_url (giriş
+        # URL'si) ile ve güvensiz yönlendirme / BLOCKED_PEER / UnsafeURLError durumlarındaki reddetmeyle sürer.
+        if _has_blocked_peer(e) or 'BLOCKED_PEER' in str(e):
+            return False, 'Geçersiz veya engellenmiş URL (yönlendirme)'
+        logger.info(f'URL ön doğrulaması ağ hatası nedeniyle atlandı: {type(e).__name__}')
+        return True, None
+    except requests.exceptions.RequestException as e:
+        logger.info(f'URL ön doğrulaması başarısız: {type(e).__name__}')
+        return False, 'URL çözümlenemedi veya erişilemiyor'
+
+
+def is_sxyprn_host(url):
+    """URL'nin hostname'i sxyprn.com veya alt alan adı mı (yol/sorgu içindeki eşleşmeler sayılmaz)."""
+    try:
+        host = (urlparse((url or '').strip()).hostname or '').lower().rstrip('.')
+    except ValueError:
+        return False
+    return host == 'sxyprn.com' or host.endswith('.sxyprn.com')
+
+
+class DownloadTooLarge(Exception):
+    """İndirme MAX_DOWNLOAD_BYTES sınırını aştı."""
+
+
+SIZE_LIMIT_MESSAGE = 'Boyut sınırı (500 MB) aşıldı'
+
+
+def _cleanup_partial_downloads(download_id):
+    """yt-dlp'nin bıraktığı yarım (.part/.ytdl) dosyalarını temizler."""
+    try:
+        base = os.path.join(tempfile.gettempdir(), glob.escape(str(download_id)))
+        for path in glob.glob(base + '.*') + glob.glob(base + '-*'):
+            name = os.path.basename(path).lower()
+            if '.part' in name or name.endswith('.ytdl'):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+    except Exception:
+        pass
+
+
+def build_ydl_opts(extra=None, download=False):
+    """Ortak yt-dlp ayarları: kullanıcı/sistem yapılandırma dosyalarını yok say, indirmelerde boyut sınırı uygula."""
+    opts = {'quiet': True, 'no_warnings': True, 'ignoreconfig': True}
+    if download:
+        opts['max_filesize'] = MAX_DOWNLOAD_BYTES
+    if extra:
+        opts.update(extra)
+    return opts
+
+
+def _download_worker(*args):
+    """İndirme thread'i: bittiğinde eşzamanlılık slotunu serbest bırakır."""
+    try:
+        download_video_with_progress(*args)
+    finally:
+        download_slots.release()
 
 
 def is_youtube_url(url):
@@ -547,7 +969,7 @@ def get_gofile_info(url):
         }
     except Exception as e:
         logger.exception("Gofile info error")
-        return {'error': f'Gofile bilgileri alnrken hata olutu: {str(e)}'}
+        return {'error': 'Gofile bilgileri alınırken bir hata oluştu.'}
 
 
 def get_custom_stream_info(url):
@@ -556,7 +978,7 @@ def get_custom_stream_info(url):
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
     }
     try:
-        r = requests.get(url, headers=headers, timeout=15)
+        r = safe_get(url, headers=headers, timeout=15)
         if r.status_code != 200:
             return {'error': f'Özel akış sayfasına erişilemedi (HTTP {r.status_code})'}
 
@@ -612,7 +1034,8 @@ def get_custom_stream_info(url):
         try:
             vnfo_data = json.loads(raw_vnfo)
         except Exception as e:
-            return {'error': f'data-vnfo JSON çözümlenemedi: {e}'}
+            logger.warning(f"data-vnfo JSON parse error: {e}")
+            return {'error': 'data-vnfo JSON çözümlenemedi.'}
 
         src = None
         if isinstance(vnfo_data, dict):
@@ -668,7 +1091,7 @@ def get_custom_stream_info(url):
         }
     except Exception as e:
         logger.exception("Custom stream info error")
-        return {'error': f'Özel akış ayrıştırma hatası: {str(e)}'}
+        return {'error': 'Özel akış ayrıştırma hatası oluştu.'}
 
 
 # Geriye dönük uyumluluk takma adı
@@ -728,7 +1151,7 @@ def download_direct_stream(download_id, direct_link, filename, title, headers=No
         return
 
     try:
-        response = requests.get(direct_link, headers=req_headers, stream=True, timeout=20)
+        response = safe_get(direct_link, headers=req_headers, stream=True, timeout=20)
         content_type = response.headers.get('Content-Type', '').lower()
         if 'text/html' in content_type or 'application/json' in content_type:
             raise ValueError(f"Geçersiz içerik tipi: {content_type} (Sunucu hata sayfası döndürdü)")
@@ -758,6 +1181,8 @@ def download_direct_stream(download_id, direct_link, filename, title, headers=No
 
         downloaded_bytes = existing_bytes
         chunk_size = 64 * 1024  # 64 KB
+        if total_bytes and total_bytes > MAX_DOWNLOAD_BYTES:
+            raise DownloadTooLarge(SIZE_LIMIT_MESSAGE)
 
         start_time = time.time()
         last_update_time = 0
@@ -779,8 +1204,10 @@ def download_direct_stream(download_id, direct_link, filename, title, headers=No
                     return
 
                 if chunk:
-                    f.write(chunk)
                     downloaded_bytes += len(chunk)
+                    if downloaded_bytes > MAX_DOWNLOAD_BYTES:
+                        raise DownloadTooLarge(SIZE_LIMIT_MESSAGE)
+                    f.write(chunk)
 
                     now = time.time()
                     if now - last_update_time >= 0.25:
@@ -846,7 +1273,7 @@ def download_direct_stream(download_id, direct_link, filename, title, headers=No
         with download_lock:
             download_status[download_id] = {
                 'status': 'error',
-                'error': f'İndirme sırasında bir hata oluştu: {str(e)}'
+                'error': SIZE_LIMIT_MESSAGE if isinstance(e, DownloadTooLarge) else 'İndirme sırasında bir hata oluştu.'
             }
 
 
@@ -989,7 +1416,7 @@ def download_gofile(download_id, url, format_type='video', file_format='mp4', qu
 
                 try:
                     file_req_headers = dict(req_headers)
-                    resp = requests.get(f_link, headers=file_req_headers, stream=True, timeout=25)
+                    resp = safe_get(f_link, headers=file_req_headers, stream=True, timeout=25)
 
                     if resp.status_code == 200:
                         content_type = resp.headers.get('Content-Type', '').lower()
@@ -1001,8 +1428,10 @@ def download_gofile(download_id, url, format_type='video', file_format='mp4', qu
                                 if download_id in stop_events and stop_events[download_id].is_set():
                                     raise DownloadCancelled("CANCELLED")
                                 if chunk:
-                                    sf.write(chunk)
                                     chunk_len = len(chunk)
+                                    if downloaded_all_bytes + chunk_len > MAX_DOWNLOAD_BYTES:
+                                        raise DownloadTooLarge(SIZE_LIMIT_MESSAGE)
+                                    sf.write(chunk)
                                     bytes_downloaded_in_attempt += chunk_len
                                     downloaded_all_bytes += chunk_len
 
@@ -1044,10 +1473,11 @@ def download_gofile(download_id, url, format_type='video', file_format='mp4', qu
                     else:
                         last_err = f"HTTP {resp.status_code}"
                         time.sleep(1)
-                except DownloadCancelled:
+                except (DownloadCancelled, DownloadTooLarge):
                     raise
                 except Exception as err:
-                    last_err = str(err)
+                    logger.warning(f"Gofile file attempt error ({clean_arcname}): {err}")
+                    last_err = type(err).__name__
                     downloaded_all_bytes = bytes_this_file_before
                     if os.path.exists(stage_file_path):
                         try:
@@ -1160,12 +1590,19 @@ def download_gofile(download_id, url, format_type='video', file_format='mp4', qu
                 'downloaded': downloaded_all_bytes,
                 'total': total_all_bytes
             }
+    except DownloadTooLarge:
+        logger.warning(f"Gofile zip download {download_id} aborted: size limit exceeded")
+        with download_lock:
+            download_status[download_id] = {
+                'status': 'error',
+                'error': SIZE_LIMIT_MESSAGE
+            }
     except Exception as e:
         logger.exception(f"Gofile zip download error for {download_id}")
         with download_lock:
             download_status[download_id] = {
                 'status': 'error',
-                'error': f'Arşiv oluşturulurken bir hata oluştu: {str(e)}'
+                'error': 'Arşiv oluşturulurken bir hata oluştu.'
             }
     finally:
         # Hata veya iptal durumunda yarım part dosyasını temizle
@@ -1268,7 +1705,7 @@ def has_native_extractor(url):
         global _cached_ydl_ies
         if '_cached_ydl_ies' not in globals() or _cached_ydl_ies is None:
             import yt_dlp
-            ydl = yt_dlp.YoutubeDL({'quiet': True})
+            ydl = yt_dlp.YoutubeDL(build_ydl_opts())
             _cached_ydl_ies = {k: v for k, v in ydl._ies.items() if k != 'Generic'}
         for ie in _cached_ydl_ies.values():
             if ie.suitable(url):
@@ -1409,9 +1846,20 @@ def sniff_video_stream(page_url, depth=0, session_cookies=None, referer=None):
             cffi_sess = cffi_requests.Session(impersonate='chrome120')
             if resp_cookies:
                 cffi_sess.cookies.update(resp_cookies)
-            resp = cffi_sess.get(page_url, headers=req_headers, timeout=12, allow_redirects=True)
+            resp = safe_cffi_get(cffi_sess, page_url, headers=req_headers, timeout=12, stream=True)
             if resp.status_code < 400:
-                raw_html = resp.text
+                cffi_chunks = []
+                cffi_read = 0
+                for chunk in resp.iter_content():
+                    cffi_chunks.append(chunk)
+                    cffi_read += len(chunk)
+                    if cffi_read >= SNIFF_MAX_BYTES:
+                        break
+                try:
+                    resp.close()
+                except Exception:
+                    pass
+                raw_html = b''.join(cffi_chunks)[:SNIFF_MAX_BYTES].decode('utf-8', errors='replace')
                 if hasattr(resp, 'cookies') and resp.cookies:
                     resp_cookies.update(dict(resp.cookies))
         except Exception as e:
@@ -1422,14 +1870,14 @@ def sniff_video_stream(page_url, depth=0, session_cookies=None, referer=None):
             with requests.Session() as s:
                 if resp_cookies:
                     s.cookies.update(resp_cookies)
-                with s.get(page_url, headers=req_headers, stream=True, timeout=(5, 10), allow_redirects=True) as resp:
+                with safe_get(page_url, session=s, headers=req_headers, stream=True, timeout=(5, 10)) as resp:
                     if resp.status_code < 400:
                         content_chunks = []
                         total_read = 0
                         for chunk in resp.iter_content(chunk_size=65536):
                             content_chunks.append(chunk)
                             total_read += len(chunk)
-                            if total_read >= 3 * 1024 * 1024:
+                            if total_read >= SNIFF_MAX_BYTES:
                                 break
                         raw_html = b''.join(content_chunks).decode('utf-8', errors='replace')
                         if resp.cookies:
@@ -1578,15 +2026,17 @@ def sniff_video_stream(page_url, depth=0, session_cookies=None, referer=None):
                     probe_payload['alternative'] = alt_m.group(1)
                     probe_payload['ord'] = '0'
 
-                api_sess = requests.Session()
-                if resp_cookies:
-                    api_sess.cookies.update(resp_cookies)
-                api_resp = api_sess.post(ajax_target_url, data=probe_payload, headers=probe_headers, timeout=12)
+                if not is_safe_url(ajax_target_url):
+                    raise UnsafeURLError('Güvenli olmayan AJAX uç noktası engellendi')
+                with requests.Session() as api_sess:
+                    if resp_cookies:
+                        api_sess.cookies.update(resp_cookies)
+                    api_resp = safe_request('POST', ajax_target_url, session=api_sess, data=probe_payload, headers=probe_headers, timeout=12)
                 if api_resp.status_code != 200 and HAS_CURL_CFFI:
                     api_cffi = cffi_requests.Session(impersonate='chrome120')
                     if resp_cookies:
                         api_cffi.cookies.update(resp_cookies)
-                    api_resp = api_cffi.post(ajax_target_url, data=probe_payload, headers=probe_headers, timeout=12)
+                    api_resp = safe_cffi_post(api_cffi, ajax_target_url, data=probe_payload, headers=probe_headers, timeout=12)
 
                 if api_resp.status_code == 200 and api_resp.text:
                     try:
@@ -1691,7 +2141,7 @@ def get_video_info(url, lang='tr', mode=None):
     if 'gofile.io' in lower_url:
         return get_gofile_info(clean_url)
 
-    if 'sxyprn.com' in lower_url:
+    if is_sxyprn_host(clean_url):
         return get_custom_stream_info(clean_url)
 
     # Kademeli Video Sniffer: Yerel yt-dlp extractor'ı olmayan siteleri tara
@@ -1732,6 +2182,7 @@ def get_video_info(url, lang='tr', mode=None):
             'Accept-Language': 'tr-TR,tr;q=0.9' if lang == 'tr' else 'en-US,en;q=0.9'
         }
     }
+    ydl_opts = build_ydl_opts(ydl_opts)
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(yt_target_url, download=False)
@@ -1803,7 +2254,8 @@ def get_video_info(url, lang='tr', mode=None):
                     'extension': 'mp4',
                     'ext': 'mp4'
                 }
-        return {'error': str(e)}
+        logger.exception("get_video_info error")
+        return {'error': 'Video bilgisi alınırken bir hata oluştu.'}
 
 
 def get_playlist_info(url, lang='tr', mode=None):
@@ -1828,6 +2280,7 @@ def get_playlist_info(url, lang='tr', mode=None):
         }
     }
 
+    ydl_opts = build_ydl_opts(ydl_opts)
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(target_url, download=False)
@@ -1881,7 +2334,8 @@ def get_playlist_info(url, lang='tr', mode=None):
             'playlist_id': yt_details['playlist_id']
         }
     except Exception as e:
-        return {'error': str(e)}
+        logger.exception("get_playlist_info error")
+        return {'error': 'Playlist bilgisi alınırken bir hata oluştu.'}
 
 
 def download_video_with_progress(download_id, url, format_type='video', file_format='mp4', quality='best', mode=None):
@@ -1894,7 +2348,7 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
     if 'gofile.io' in lower_url:
         return download_gofile(download_id, clean_target_url, format_type, file_format, quality)
 
-    if 'sxyprn.com' in lower_url:
+    if is_sxyprn_host(clean_target_url):
         return download_custom_stream(download_id, clean_target_url, format_type, file_format, quality)
 
     # Sniffer ve Doğrudan Akış Kontrolü
@@ -1947,6 +2401,8 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
 
                 total = d.get('total_bytes') or d.get('total_bytes_estimate', 0)
                 downloaded = d.get('downloaded_bytes', 0)
+                if (downloaded or 0) > MAX_DOWNLOAD_BYTES:
+                    raise DownloadTooLarge(f"Dosya boyutu sınırı aşıldı ({MAX_DOWNLOAD_BYTES} bayt)")
                 if total and total > 0:
                     percent = min((downloaded / total) * 100, 99.9)  # Max 99.9% until finished
                 else:
@@ -1974,7 +2430,7 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
                         'percent': 95
                     }
                 logger.info(f"Download finished for {download_id}, processing...")
-        except DownloadCancelled:
+        except (DownloadCancelled, DownloadTooLarge):
             raise
         except Exception as e:
             # Progress hook hatası indirmeyi durdurmamalı
@@ -2078,6 +2534,7 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
         if sniff_info and sniff_info.get('headers'):
             ydl_opts['http_headers'] = sniff_info['headers']
 
+        ydl_opts = build_ydl_opts(ydl_opts, download=True)
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(clean_target_url, download=True)
             filename = ydl.prepare_filename(info)
@@ -2094,6 +2551,14 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
                 if not filename.endswith(f'.{video_ext}'):
                     filename = filename.rsplit('.', 1)[0] + f'.{video_ext}'
             
+            if not os.path.exists(filename):
+                # max_filesize aşıldığında yt-dlp sessizce atlar: boyut ipucu limiti aşıyorsa net hata ver
+                size_hint = info.get('filesize') or info.get('filesize_approx') or 0
+                if not size_hint:
+                    size_hint = sum((f.get('filesize') or f.get('filesize_approx') or 0) for f in (info.get('requested_formats') or []))
+                if size_hint > MAX_DOWNLOAD_BYTES:
+                    raise DownloadTooLarge(SIZE_LIMIT_MESSAGE)
+
             with download_lock:
                 download_status[download_id] = {
                     'status': 'completed',
@@ -2110,6 +2575,16 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
             }
         logger.info(f"Download {download_id} paused by user.")
     except Exception as e:
+        if (isinstance(e, DownloadTooLarge) or isinstance(getattr(e, 'exc_info', (None, None))[1], DownloadTooLarge)
+                or 'max-filesize' in str(e).lower() or 'larger than' in str(e).lower()):
+            logger.warning(f"Download {download_id} aborted: size limit exceeded")
+            _cleanup_partial_downloads(download_id)
+            with download_lock:
+                download_status[download_id] = {
+                    'status': 'error',
+                    'error': SIZE_LIMIT_MESSAGE
+                }
+            return
         logger.exception(f"Download error for {download_id}")
         if not is_yt and not (sniff_info and sniff_info.get('found')):
             try:
@@ -2142,6 +2617,7 @@ def search_youtube(query, max_results=10):
                 'extract_flat': True,
             }
             search_url = f'ytsearch{max_results}:{query}'
+            ydl_opts = build_ydl_opts(ydl_opts)
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 results = []
                 info = ydl.extract_info(search_url, download=False)
@@ -2210,9 +2686,10 @@ def get_info():
     
     if not url:
         return jsonify({'error': 'URL gerekli'}), 400
-    if not is_safe_url(url):
-        return jsonify({'error': 'Geçersiz veya engellenmiş URL'}), 400
-    
+    url_ok, url_err = validate_input_url(url)
+    if not url_ok:
+        return jsonify({'error': url_err}), 400
+
     yt_details = parse_youtube_url_details(url)
     if mode == 'playlist' and yt_details.get('playlist_id'):
         info = get_playlist_info(url, lang=lang, mode='playlist')
@@ -2239,8 +2716,9 @@ def get_playlist():
 
     if not url:
         return jsonify({'error': 'Playlist URL gerekli'}), 400
-    if not is_safe_url(url):
-        return jsonify({'error': 'Geçersiz veya engellenmiş URL'}), 400
+    url_ok, url_err = validate_input_url(url)
+    if not url_ok:
+        return jsonify({'error': url_err}), 400
 
     yt_details = parse_youtube_url_details(url)
     if mode == 'video' and yt_details.get('video_id'):
@@ -2268,12 +2746,17 @@ def download():
     
     if not url:
         return jsonify({'error': 'URL gerekli'}), 400
-    if not is_safe_url(url):
-        return jsonify({'error': 'Geçersiz veya engellenmiş URL'}), 400
-    
+    url_ok, url_err = validate_input_url(url)
+    if not url_ok:
+        return jsonify({'error': url_err}), 400
+
+    # Eşzamanlı indirme sınırı
+    if not download_slots.acquire(blocking=False):
+        return jsonify({'error': 'Çok fazla eşzamanlı indirme var, lütfen daha sonra tekrar deneyin'}), 429
+
     # Benzersiz indirme ID'si oluştur
     download_id = str(uuid.uuid4())
-    
+
     # İndirmeyi kuyruğa ekle
     with download_lock:
         download_status[download_id] = {
@@ -2292,11 +2775,15 @@ def download():
     
     # Arka planda indirmeyi başlat
     thread = threading.Thread(
-        target=download_video_with_progress,
+        target=_download_worker,
         args=(download_id, url, format_type, file_format, quality, mode),
         daemon=True
     )
-    thread.start()
+    try:
+        thread.start()
+    except Exception:
+        download_slots.release()
+        raise
     
     return jsonify({
         'success': True,
@@ -2327,6 +2814,9 @@ def resume_download(download_id):
         if status.get('status') in ('downloading', 'processing', 'completed'):
             return jsonify({'success': True, 'message': 'Zaten indiriliyor'})
 
+        if not download_slots.acquire(blocking=False):
+            return jsonify({'error': 'Çok fazla eşzamanlı indirme var, lütfen daha sonra tekrar deneyin'}), 429
+
         # Durumu güncelle
         download_status[download_id] = {
             'status': 'queued',
@@ -2336,11 +2826,15 @@ def resume_download(download_id):
         
     # Yeni thread başlat
     thread = threading.Thread(
-        target=download_video_with_progress,
+        target=_download_worker,
         args=(download_id, task['url'], task['format_type'], task['file_format'], task['quality'], task.get('mode')),
         daemon=True
     )
-    thread.start()
+    try:
+        thread.start()
+    except Exception:
+        download_slots.release()
+        raise
     
     return jsonify({'success': True})
 
@@ -2472,4 +2966,7 @@ def search():
 if __name__ == '__main__':
     port = int(os.getenv('PORT', 5000))
     debug = os.getenv('FLASK_DEBUG', 'false').lower() == 'true'
-    app.run(host='0.0.0.0', port=port, debug=debug)
+    host = get_bind_host()
+    if debug and is_unspecified_host(host):
+        raise SystemExit('FLASK_DEBUG açıkken tüm arayüzlere (0.0.0.0 / ::) bağlanmak reddedildi (Werkzeug debugger uzaktan kod çalıştırır). HOST=127.0.0.1 kullanın.')
+    app.run(host=host, port=port, debug=debug)
