@@ -64,6 +64,7 @@ youtubeDownloader/
 ### 🛡️ Güvenlik & Performans Mimarisi
 * **SSRF Koruması:** `127.0.0.1`, `localhost`, AWS/Cloud metadata (`169.254.x`) ve yerel ağ (LAN) adresleri engellidir. Yalnızca kamuya açık web URL'leri işlenir.
 * **Gerçek Duraklatma (Pause/Resume):** yt-dlp `DownloadCancelled` mekanizması ile indirmeler anında duraklatılır ve çift indirme yarış durumları (race condition) engellenir.
+* **İndirme Boyut Sınırı:** Varsayılan 4 GB; `MAX_DOWNLOAD_MB` env ile değiştirilir (`0` = sınırsız, diski doldurma riskine dikkat). Biten dosyalar temp klasöründe "Temizle" ile silinene kadar kalır.
 * **API Sızıntı Koruması:** Arama ve indirme hatalarında sunucu yolları istemciye asla sızdırılmaz.
 * **Docker Tekil Durum:** Gunicorn tek worker mimarisiyle sıfır 404/durum kaybı.
 

@@ -203,7 +203,30 @@ YOUTUBE_API_KEY = os.getenv('YOUTUBE_API_KEY', '')
 
 
 SNIFF_MAX_BYTES = 3 * 1024 * 1024  # sniffer sayfa gövdesi üst sınırı
-MAX_DOWNLOAD_BYTES = 500 * 1024 * 1024  # yt-dlp indirmeleri için dosya boyutu üst sınırı
+DEFAULT_MAX_DOWNLOAD_MB = 4096
+
+
+def _read_max_download_mb():
+    """MAX_DOWNLOAD_MB env değerini okur (MB). 0 = sınırsız; geçersiz/negatif değerde varsayılan kullanılır."""
+    raw = (os.getenv('MAX_DOWNLOAD_MB') or '').strip()
+    if not raw:
+        return DEFAULT_MAX_DOWNLOAD_MB
+    try:
+        mb = int(raw)
+    except ValueError:
+        return DEFAULT_MAX_DOWNLOAD_MB
+    return mb if mb >= 0 else DEFAULT_MAX_DOWNLOAD_MB
+
+
+MAX_DOWNLOAD_MB = _read_max_download_mb()
+# İndirme dosya boyutu üst sınırı (bayt); None = sınırsız
+MAX_DOWNLOAD_BYTES = MAX_DOWNLOAD_MB * 1024 * 1024 if MAX_DOWNLOAD_MB > 0 else None
+
+
+def _exceeds_download_limit(num_bytes):
+    """Bayt sayısı indirme sınırını aşıyor mu (sınır kapalıysa hep False)."""
+    limit = MAX_DOWNLOAD_BYTES
+    return limit is not None and (num_bytes or 0) > limit
 MAX_CONCURRENT_DOWNLOADS = 3
 download_slots = threading.BoundedSemaphore(MAX_CONCURRENT_DOWNLOADS)
 
@@ -488,7 +511,14 @@ class DownloadTooLarge(Exception):
     """İndirme MAX_DOWNLOAD_BYTES sınırını aştı."""
 
 
-SIZE_LIMIT_MESSAGE = 'Boyut sınırı (500 MB) aşıldı'
+def _size_limit_label(mb):
+    if mb >= 1024 and mb % 1024 == 0:
+        return f'{mb // 1024} GB'
+    return f'{mb} MB'
+
+
+SIZE_LIMIT_MESSAGE = (f'Boyut sınırı ({_size_limit_label(MAX_DOWNLOAD_MB)}) aşıldı'
+                      if MAX_DOWNLOAD_MB > 0 else 'Dosya boyutu sınırı aşıldı')
 
 
 def _cleanup_partial_downloads(download_id):
@@ -509,7 +539,7 @@ def _cleanup_partial_downloads(download_id):
 def build_ydl_opts(extra=None, download=False):
     """Ortak yt-dlp ayarları: kullanıcı/sistem yapılandırma dosyalarını yok say, indirmelerde boyut sınırı uygula."""
     opts = {'quiet': True, 'no_warnings': True, 'ignoreconfig': True}
-    if download:
+    if download and MAX_DOWNLOAD_BYTES is not None:
         opts['max_filesize'] = MAX_DOWNLOAD_BYTES
     if extra:
         opts.update(extra)
@@ -1181,7 +1211,7 @@ def download_direct_stream(download_id, direct_link, filename, title, headers=No
 
         downloaded_bytes = existing_bytes
         chunk_size = 64 * 1024  # 64 KB
-        if total_bytes and total_bytes > MAX_DOWNLOAD_BYTES:
+        if total_bytes and _exceeds_download_limit(total_bytes):
             raise DownloadTooLarge(SIZE_LIMIT_MESSAGE)
 
         start_time = time.time()
@@ -1205,7 +1235,7 @@ def download_direct_stream(download_id, direct_link, filename, title, headers=No
 
                 if chunk:
                     downloaded_bytes += len(chunk)
-                    if downloaded_bytes > MAX_DOWNLOAD_BYTES:
+                    if _exceeds_download_limit(downloaded_bytes):
                         raise DownloadTooLarge(SIZE_LIMIT_MESSAGE)
                     f.write(chunk)
 
@@ -1429,7 +1459,7 @@ def download_gofile(download_id, url, format_type='video', file_format='mp4', qu
                                     raise DownloadCancelled("CANCELLED")
                                 if chunk:
                                     chunk_len = len(chunk)
-                                    if downloaded_all_bytes + chunk_len > MAX_DOWNLOAD_BYTES:
+                                    if _exceeds_download_limit(downloaded_all_bytes + chunk_len):
                                         raise DownloadTooLarge(SIZE_LIMIT_MESSAGE)
                                     sf.write(chunk)
                                     bytes_downloaded_in_attempt += chunk_len
@@ -2401,8 +2431,8 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
 
                 total = d.get('total_bytes') or d.get('total_bytes_estimate', 0)
                 downloaded = d.get('downloaded_bytes', 0)
-                if (downloaded or 0) > MAX_DOWNLOAD_BYTES:
-                    raise DownloadTooLarge(f"Dosya boyutu sınırı aşıldı ({MAX_DOWNLOAD_BYTES} bayt)")
+                if _exceeds_download_limit(downloaded):
+                    raise DownloadTooLarge(SIZE_LIMIT_MESSAGE)
                 if total and total > 0:
                     percent = min((downloaded / total) * 100, 99.9)  # Max 99.9% until finished
                 else:
@@ -2556,7 +2586,7 @@ def download_video_with_progress(download_id, url, format_type='video', file_for
                 size_hint = info.get('filesize') or info.get('filesize_approx') or 0
                 if not size_hint:
                     size_hint = sum((f.get('filesize') or f.get('filesize_approx') or 0) for f in (info.get('requested_formats') or []))
-                if size_hint > MAX_DOWNLOAD_BYTES:
+                if _exceeds_download_limit(size_hint):
                     raise DownloadTooLarge(SIZE_LIMIT_MESSAGE)
 
             with download_lock:

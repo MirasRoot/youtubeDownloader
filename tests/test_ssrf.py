@@ -319,8 +319,39 @@ class DownloadSlotTests(unittest.TestCase):
     def test_build_ydl_opts(self):
         o = appmod.build_ydl_opts({'x': 1}, download=True)
         self.assertTrue(o['ignoreconfig'])
-        self.assertEqual(o['max_filesize'], 500 * 1024 * 1024)
+        self.assertEqual(o['max_filesize'], appmod.MAX_DOWNLOAD_BYTES)
         self.assertNotIn('max_filesize', appmod.build_ydl_opts())
+        with mock.patch.object(appmod, 'MAX_DOWNLOAD_BYTES', None):
+            self.assertNotIn('max_filesize', appmod.build_ydl_opts(download=True))
+
+
+class DownloadLimitConfigTests(unittest.TestCase):
+    def _mb(self, value):
+        env = {} if value is None else {'MAX_DOWNLOAD_MB': value}
+        with mock.patch.dict(os.environ, env, clear=False):
+            if value is None:
+                os.environ.pop('MAX_DOWNLOAD_MB', None)
+            return appmod._read_max_download_mb()
+
+    def test_env_parsing(self):
+        self.assertEqual(self._mb(None), 4096)
+        self.assertEqual(self._mb(''), 4096)
+        self.assertEqual(self._mb('1500'), 1500)
+        self.assertEqual(self._mb(' 0 '), 0)
+        self.assertEqual(self._mb('-5'), 4096)
+        self.assertEqual(self._mb('abc'), 4096)
+
+    def test_exceeds_limit(self):
+        with mock.patch.object(appmod, 'MAX_DOWNLOAD_BYTES', 100):
+            self.assertFalse(appmod._exceeds_download_limit(100))
+            self.assertTrue(appmod._exceeds_download_limit(101))
+            self.assertFalse(appmod._exceeds_download_limit(None))
+        with mock.patch.object(appmod, 'MAX_DOWNLOAD_BYTES', None):
+            self.assertFalse(appmod._exceeds_download_limit(10 ** 15))
+
+    def test_label(self):
+        self.assertEqual(appmod._size_limit_label(4096), '4 GB')
+        self.assertEqual(appmod._size_limit_label(1500), '1500 MB')
 
 
 class FailOpenValidateTests(unittest.TestCase):
