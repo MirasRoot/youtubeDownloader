@@ -105,6 +105,25 @@ Uygulama `http://localhost:5000` portunda yayına girecektir.
 
 ---
 
+### Ortam Değişkenleri
+
+Hepsi isteğe bağlıdır; boş bırakılırsa varsayılan kullanılır.
+
+| Değişken | Varsayılan | Açıklama |
+| --- | --- | --- |
+| `HOST` | `0.0.0.0` | Sunucunun bağlanacağı adres |
+| `PORT` | `5000` | Sunucu portu (yerel CORS kuralı da bu portu kullanır) |
+| `FLASK_DEBUG` | `false` | `true` ile Flask debug modu (yalnız `python app.py`; güvenlik için `HOST=127.0.0.1` ister) |
+| `MAX_DOWNLOAD_MB` | `4096` | İndirme boyut sınırı (MB); `0` = sınırsız |
+| `ALLOW_PUBLIC_CLIENTS` | boş | `1` ise yerel/özel ağ dışındaki istemcilere de izin verilir |
+| `ALLOWED_HOSTS` | boş | Ek izinli `Host` adları (virgülle) |
+| `CORS_ORIGINS` | boş | Ek izinli CORS origin'leri (virgülle, `*` yok sayılır) |
+| `YOUTUBE_API_KEY` | boş | YouTube Data API ile arama; yoksa yt-dlp kullanılır |
+| `GOFILE_API_TOKEN` | boş | Gofile hesap token'ı; yoksa misafir hesap açılır |
+| `GOFILE_WT_SALT` | yerleşik değer | Gofile website token hesabındaki tuz |
+
+---
+
 ### Testleri Çalıştırma
 
 Bağımlılıklar yüklendikten sonra proje kökünde:
