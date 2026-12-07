@@ -12,6 +12,8 @@ youtubeDownloader/
 ├── templates/
 │   ├── index.html              # YouTube & Evrensel İndirici sekmeli modern arayüz (SPA)
 │   └── general.html            # Bağımsız Evrensel İndirici sayfası (/genel)
+├── tests/
+│   └── test_ssrf.py            # SSRF, yönlendirme, boyut sınırı ve indirme slotu testleri
 ├── requirements.txt            # Python bağımlılıkları (Flask, yt-dlp, gunicorn vb.)
 ├── Dockerfile                  # Docker konteyner tanımı (1 worker, güvenli yapı)
 ├── docker-compose.yml          # Tek komutla Docker dağıtımı
