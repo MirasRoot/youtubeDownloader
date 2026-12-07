@@ -102,3 +102,14 @@ youtubeDownloader/
 docker compose up -d --build
 ```
 Uygulama `http://localhost:5000` portunda yayına girecektir.
+
+---
+
+### Testleri Çalıştırma
+
+Bağımlılıklar yüklendikten sonra proje kökünde:
+
+```bash
+python -m unittest discover -s tests
+```
+
